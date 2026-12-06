@@ -12,8 +12,8 @@ QT_BEGIN_NAMESPACE
 namespace Ui { class MainWidget; }
 QT_END_NAMESPACE
 
-// The tools of one tab of the window. In the workspace, each tool keeps its own state: this one keeps the tools that are
-// only widgets of its own (date and time conversion)
+// The tools of one tab of the window. In the workspace, each tool keeps its own state: this one keeps every widget on its
+// pages that belongs to no tool (date and time conversion, KDF, random generator...), see WidgetState
 class MainWidget : public QWidget, public QSerializableObject
 {
     Q_OBJECT

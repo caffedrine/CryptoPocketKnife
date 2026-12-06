@@ -15,6 +15,7 @@
 #include <QTableWidget>
 #include <QTemporaryDir>
 #include <QTextEdit>
+#include <QSpinBox>
 #include <QGlobals/QAppInfo.h>
 #include <QSecurity/Crypto/Providers/BuiltInProviders.h>
 #include <QWidgets/QTabWidgetExtended/QTabWidgetExtended.h>
@@ -102,6 +103,7 @@ private slots:
     void testUnknownVersionIsRefused();
     void testValueOfTheWrongTypeIsLeftOut();
     void testEmptyInputsRestoreQuietly();
+    void testSpinBoxTakesWholeNumbersOnly();
 };
 
 void TestWorkspaceState::initTestCase()
@@ -359,6 +361,34 @@ void TestWorkspaceState::testEmptyInputsRestoreQuietly()
 
     QVERIFY(ok);
     QVERIFY2(g_criticals.isEmpty(), qPrintable(g_criticals.join("; ")));
+}
+
+void TestWorkspaceState::testSpinBoxTakesWholeNumbersOnly()
+{
+    QWidget tool;
+    tool.setObjectName("tool");
+    QSpinBox *spinBox = new QSpinBox(&tool);
+    spinBox->setObjectName("spinBox");
+    spinBox->setRange(0, 100);
+
+    // JSON keeps every number as a double: a fraction or a number no int holds is not the value of a spin box
+    for( const double number: {2.5, 1e12} )
+    {
+        spinBox->setValue(9);
+        QJsonObject state = WidgetState::Save(&tool);
+        QJsonObject values = state["values"].toObject();
+        values["spinBox"] = number;
+        state["values"] = values;
+        QTest::ignoreMessage(QtWarningMsg, QRegularExpression("tool/spinBox not restored"));
+        QVERIFY(WidgetState::Restore(&tool, state));
+        QCOMPARE(spinBox->value(), 9);
+    }
+
+    spinBox->setValue(42);
+    const QJsonObject state = WidgetState::Save(&tool);
+    spinBox->setValue(0);
+    QVERIFY(WidgetState::Restore(&tool, state));
+    QCOMPARE(spinBox->value(), 42);
 }
 
 QTEST_MAIN(TestWorkspaceState)

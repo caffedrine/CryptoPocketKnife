@@ -16,6 +16,9 @@
 #include <QWidget>
 #include <QDebug>
 
+#include <cmath>
+#include <limits>
+
 namespace
 {
     // Keys of the state. The version changes when a saved state cannot be read the same way any more
@@ -66,7 +69,7 @@ namespace
         if( qobject_cast<const QComboBox *>(widget) || qobject_cast<const QCheckBox *>(widget) || qobject_cast<const QRadioButton *>(widget)
             || qobject_cast<const QSpinBox *>(widget) || qobject_cast<const QDoubleSpinBox *>(widget) || qobject_cast<const QSplitter *>(widget) )
             return RestoreOrder::Choice;
-        // A tab widget that serializes itself keeps the tab it shows
+        // A plain tab widget: the tab it shows is kept here. One that serializes itself keeps it in its own state
         if( qobject_cast<const QTabWidget *>(widget) && (dynamic_cast<const QSerializableObject *>(widget) == nullptr) )
             return RestoreOrder::Choice;
         return RestoreOrder::NotKept;
@@ -211,9 +214,12 @@ namespace
         }
         if( QSpinBox *spinBox = qobject_cast<QSpinBox *>(widget) )
         {
-            if( !value.isDouble() )
+            // A whole number an int holds: JSON keeps any number as a double
+            const double number = value.toDouble();
+            if( !value.isDouble() || (number != std::trunc(number)) || (number < std::numeric_limits<int>::min())
+                || (number > std::numeric_limits<int>::max()) )
                 return false;
-            spinBox->setValue(value.toInt());   // Kept within the range of the spin box by it
+            spinBox->setValue(static_cast<int>(number));   // Kept within the range of the spin box by it
             return true;
         }
         if( QDoubleSpinBox *doubleSpinBox = qobject_cast<QDoubleSpinBox *>(widget) )
