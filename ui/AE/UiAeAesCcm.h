@@ -31,7 +31,7 @@ public slots:
 private:
     Ui::UiAeAesCcm *ui;
 
-    uint8_t tagSize = 10;
+    int tagSize = 10;
     QByteArray inputEncDecBytes, inputBytesAad, outputBytes, tag, key, nonce;
 
     bool CheckPreconditions();

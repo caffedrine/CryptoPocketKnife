@@ -1,11 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
 
 set(PROJECT_NAME CryptoPocketKnife)
-project(${PROJECT_NAME} DESCRIPTION "Crypto Pocket Knife" VERSION 1.0.0 LANGUAGES CXX C)
+project(${PROJECT_NAME} DESCRIPTION "Crypto Pocket Knife" VERSION 0.1.0 LANGUAGES CXX C)
 set(PROJECT_APP_COMPANY "SparkyByte")
 set(PROJECT_APP_WEBSITE "www.sparkybyte.com")
-set(PROJECT_APP_ID "cryptopocketknife")
+set(PROJECT_APP_ID ${PROJECT_NAME})
 set(PROJECT_APP_BACKEND_API_URL "https://sparkybyte.com/api/v1")
+set(PROJECT_APP_PRODUCT_URL ${PROJECT_APP_WEBSITE}/${PROJECT_NAME})
 
 # Put all the artifacts on a single place so they can be easily copied when application is deployed
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/output_lib")
@@ -26,39 +27,37 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 SET(BASE_LIBS_DIR ${PROJECT_SOURCE_DIR}/libs/QBaseLibs)
 # Libraries to be included from base library
 SET(BASE_LIB_DEPENDENCIES
-        OpenSslLoader
         QDataStructures
         fmt
         QLogger
         QUtils
         Utils
+        QTls
         QHttp
-        QSecurityUtils
+        QSecurity
+        QLicenseWidget
         QGlobals
+        QAppStartup
         QWidgets
         QWidgetAppElements
         QWidgetHelp
         QWidgetsThemes
         QBackendServer
         QAppPreferences
-        QWorkspace
-        QCrypto
+        QWorkspaceWidget
+        QAsn1
         QX509
         QWidgetModels
         QGeoIP
         BigNum
-        QMathEvaluator
-        QWidgetMathEvaluator
+        QMathEvaluatorWidget
 )
 
 # Add base dependencies
-foreach(subdirectory ${BASE_LIB_DEPENDENCIES})
-    add_subdirectory(${BASE_LIBS_DIR}/${subdirectory})
-    # find_package(${subdirectory} PATHS ${BASE_LIBS_DIR}/install)
-endforeach()
+include(${BASE_LIBS_DIR}/cmake/CMakeUtils.cmake)
+qbase_add_libraries(${BASE_LIBS_DIR} ${BASE_LIB_DEPENDENCIES})
 
-# Add thirdparty CMake modules
-add_subdirectory(thirdparty/CryptoPrimitives)
+
 # Default build release
 if(NOT CMAKE_BUILD_TYPE)
     message(STATUS "Building ${PROJECT_NAME} by default in Release mode unless a different mode is specified")
@@ -71,9 +70,8 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-# Find required Qt5 or Qt6 dependencies
-find_package(QT NAMES Qt6 Qt5)
-find_package(Qt${QT_VERSION_MAJOR} COMPONENTS Widgets Network Core Gui Xml Concurrent REQUIRED)
+# Find Qt dependency
+find_package(Qt6 COMPONENTS Widgets Network Core Gui Xml Concurrent REQUIRED)
 
 # Include thirdparty libs
 include(thirdparty/thirdparty_dependencies.cmake)
@@ -82,9 +80,8 @@ include(thirdparty/thirdparty_dependencies.cmake)
 string(TIMESTAMP PROJECT_BUILD_TIME "%Y-%m-%d %H:%M:%S UTC" UTC)
 configure_file("res/img/icon.ico" "${CMAKE_EXTRA_OUTPUT_DIRECTORY}/icon.ico" COPYONLY)
 
-# Copy the app config and build time to the generated data
-file(MAKE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/gendata")
-configure_file("${BASE_LIBS_DIR}/cmake/Config.h.in" "${CMAKE_CURRENT_SOURCE_DIR}/src/gendata/Config.h")
+# Generate the Config.h file with app info populated
+qbase_generate_config_file()
 
 # Add the include directories
 include_directories(${PROJECT_SOURCE_DIR}/src/gendata)
@@ -116,7 +113,6 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
         Qt${QT_VERSION_MAJOR}::Widgets
         Qt${QT_VERSION_MAJOR}::Xml
         Qt${QT_VERSION_MAJOR}::Concurrent
-        Base::CryptoPrimitives
         ${THIRD_PARTY_LIBS})
 
 # Link base dependencies
@@ -124,9 +120,41 @@ foreach(subdirectory ${BASE_LIB_DEPENDENCIES})
     target_link_libraries(${PROJECT_NAME} PUBLIC Base::${subdirectory})
 endforeach()
 
-# Move OpenSSL library to the same folder as the binary
-include(${BASE_LIBS_DIR}/OpenSslLoader/deploy_openssl.cmake)
+# Licenses of the third-party code shipped with the application (qbase_collect_licenses)
+qbase_declare_license(${PROJECT_NAME} NAME "Qt-AES" FILE thirdparty/Qt-AES/LICENSE)
+qbase_declare_license(${PROJECT_NAME} NAME "plusaes" FILE thirdparty/Qt-AES/LICENSE_1_0.txt)
+qbase_declare_license(eddsa-lib NAME "libeddsa" FILE thirdparty/libeddsa/LICENSE)
+qbase_declare_license(RandomTest NAME "ENT - Fourmilab Random Sequence Tester" FILE thirdparty/random_test/LICENSE.md)
 
+# The root public key license files are checked with, hidden in the executable (res/license/README.md). Without a real
+# one, Debug builds use the demo key. Whoever has its private key can make licenses for them: a Release build never
+# uses it, nor does a multi-configuration generator, where one configuration builds both
+set(LICENSE_ROOT_KEY "${PROJECT_SOURCE_DIR}/res/license/root_key.spki.der")
+set(LICENSE_DEMO_ROOT_KEY "${PROJECT_SOURCE_DIR}/res/license/demo_only_root_key.spki.der")
+get_property(IS_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(EXISTS "${LICENSE_ROOT_KEY}")
+    # A copy of the demo key as the real one would be in Release builds
+    if(EXISTS "${LICENSE_DEMO_ROOT_KEY}")
+        file(SHA256 "${LICENSE_ROOT_KEY}" LICENSE_ROOT_KEY_HASH)
+        file(SHA256 "${LICENSE_DEMO_ROOT_KEY}" LICENSE_DEMO_ROOT_KEY_HASH)
+        if(LICENSE_ROOT_KEY_HASH STREQUAL LICENSE_DEMO_ROOT_KEY_HASH)
+            message(FATAL_ERROR "${LICENSE_ROOT_KEY} is the demo key: make a real one (res/license/README.md)")
+        endif()
+    endif()
+    set(LICENSE_EMBEDDED_KEY "${LICENSE_ROOT_KEY}")
+elseif(CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT IS_MULTI_CONFIG AND EXISTS "${LICENSE_DEMO_ROOT_KEY}")
+    set(LICENSE_EMBEDDED_KEY "${LICENSE_DEMO_ROOT_KEY}")
+else()
+    set(LICENSE_EMBEDDED_KEY "")
+    message(WARNING "No license root key (${LICENSE_ROOT_KEY}): this build refuses every license")
+endif()
+
+if(LICENSE_EMBEDDED_KEY)
+    qlicense_embed_root_keys(${PROJECT_NAME} AppLicenseRootKeys "${LICENSE_EMBEDDED_KEY}")
+    target_compile_definitions(${PROJECT_NAME} PRIVATE LICENSE_ROOT_KEY_EMBEDDED)
+endif()
+# User guide of the application: the top of its help, above the guides of the libraries it links
+qbase_declare_docs(${PROJECT_NAME} DIRECTORY docs/source)
 # Copy logo to the output for LINUX OS, so that it can be used as an icon
 if(UNIX AND NOT APPLE)
     configure_file("res/img/logo.png" "${CMAKE_EXTRA_OUTPUT_DIRECTORY}/${PROJECT_NAME}.png" COPYONLY)
@@ -142,6 +170,3 @@ endif()
 include(${BASE_LIBS_DIR}/DeploySupport/deploy_app.cmake)
 include(${BASE_LIBS_DIR}/DeploySupport/create_deliverables.cmake)
 
-# Remove old docs and copy documentation files to the output (overwrite if exists)
-#file(REMOVE_RECURSE ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/docs)
-#file(COPY ${CMAKE_SOURCE_DIR}/docs/source/ DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/docs)

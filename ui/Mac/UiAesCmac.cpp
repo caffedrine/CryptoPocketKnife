@@ -3,7 +3,13 @@
 
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
-#include <CryptoPrimitives/CmacAes.h>
+#include <QSecurity/Crypto/Mac.h>
+#include "src/Utils/CryptoBytes.h"
+
+namespace
+{
+    constexpr int AES_CMAC_MAC_SIZE = 16;
+}
 
 UiAesCmac::UiAesCmac(QWidget *parent) : QMainWindow(parent), ui(new Ui::UiAesCmac)
 {
@@ -34,96 +40,61 @@ void UiAesCmac::on_lineEdit_Key_textChanged()
 }
 
 
+
+// Shows the result of checking a tag
+static void ShowCheckResult(Base::Crypto::Status status)
+{
+    if( status == Base::Crypto::Status::Ok )
+        Base::Utils::Widgets::MsgBoxPopup("MAC Result", "MAC is OK");
+    else if( status == Base::Crypto::Status::AuthenticationFailed )
+        Base::Utils::Widgets::AlertPopup("MAC Result", QString("MAC is NOT ok."));
+    else
+        Base::Utils::Widgets::AlertPopup("Calculation failed", "MAC verification failed: " + CryptoBytes::ErrorText(status));
+}
+
 void UiAesCmac::on_pushButton_CalcMac_clicked()
 {
-    int aesVersion = this->ui->comboBox_Mode->currentIndex();
     if( !this->CheckPreconditions() )
         return;
 
-    uint16_t retVal;
-    uint8_t generatedMac[CMAC_AES_MAC_SIZE];
-
-    CmacAes cmac;
-    retVal = cmac.Init((uint8_t *) this->key.toStdString().c_str(), this->key.length());
-    retVal |= cmac.Update((uint8_t *) this->inputBytes.toStdString().c_str(), this->inputBytes.length());
-    retVal |= cmac.Finish(generatedMac);
-
-    if( retVal == 0 )
-    {
-        this->ui->lineEdit_Mac->setText( QByteArray::fromRawData(reinterpret_cast<const char *>(generatedMac), CMAC_AES_MAC_SIZE).toHex(' ') );
-    }
+    const Base::Crypto::Result<Base::Crypto::Bytes> result = Base::Crypto::Mac::Of(Base::Crypto::MacSpec::Cmac(),
+            CryptoBytes::View(this->key), CryptoBytes::View(this->inputBytes));
+    if( result )
+        this->ui->lineEdit_Mac->setText( CryptoBytes::ToQByteArray(result.Value()).toHex(' ') );
     else
-    {
-        Base::Utils::Widgets::AlertPopup("Calculation failed", QString("MAC generation failed with error code %1").arg(retVal));
-    }
+        Base::Utils::Widgets::AlertPopup("Calculation failed", "MAC generation failed: " + CryptoBytes::ErrorText(result.Error()));
 }
 
 void UiAesCmac::on_pushButton_VerifyMac_clicked()
 {
-    int aesVersion = this->ui->comboBox_Mode->currentIndex();
     if( !this->CheckPreconditions() )
         return;
 
-    if( this->mac.length() != CMAC_AES_MAC_SIZE )
+    if( this->mac.length() != AES_CMAC_MAC_SIZE )
     {
-        Base::Utils::Widgets::AlertPopup("Invalid mac length", "AES-CMAC MAX length must be 16 bytes");
+        Base::Utils::Widgets::AlertPopup("Invalid mac length", QString("AES-CMAC MAC length must be %1 bytes").arg(AES_CMAC_MAC_SIZE));
         return;
     }
 
-    uint16_t retVal;
-    CmacAes cmac;
-    retVal = cmac.Init((uint8_t *) this->key.toStdString().c_str(), this->key.length());
-    retVal |= cmac.Update((uint8_t *) this->inputBytes.toStdString().c_str(), this->inputBytes.length());
-    retVal |= cmac.VerifyMac((uint8_t *) this->mac.toStdString().c_str());
-
-    if( retVal == 0 )
-    {
-        Base::Utils::Widgets::MsgBoxPopup("MAC Result", "MAC is OK");
-    }
-    else if( retVal == CMAC_INCORRECT_MAC )
-    {
-        Base::Utils::Widgets::AlertPopup("MAC Result", QString("MAC is NOT ok."));
-    }
-    else
-    {
-        Base::Utils::Widgets::AlertPopup("Calculation failed", QString("MAC verification failed with error code %1").arg(retVal));
-    }
+    ShowCheckResult( Base::Crypto::Mac::Check(Base::Crypto::MacSpec::Cmac(), CryptoBytes::View(this->key),
+                                              CryptoBytes::View(this->inputBytes), CryptoBytes::View(this->mac)) );
 }
 
 bool UiAesCmac::CheckPreconditions()
 {
-    int aesVersion = this->ui->comboBox_Mode->currentIndex();
-
-    // Validate key
-    if( aesVersion == 0 )
-    {
-        if( this->key.length() != CMAC_AES128_KEY_SIZE )
-        {
-            Base::Utils::Widgets::AlertPopup("Invalid key length", "AES128-CMAC Key length must be 16 bytes");
-            return false;
-        }
-    }
-    else if( aesVersion == 1 )
-    {
-        if( this->key.length() != CMAC_AES256_KEY_SIZE )
-        {
-            Base::Utils::Widgets::AlertPopup("Invalid key length", "AES256-CMAC Key length must be 32 bytes");
-            return false;
-        }
-    }
-    else
+    // The mode list: AES-128, AES-256
+    static const int keySizes[] = {16, 32};
+    const int aesVersion = this->ui->comboBox_Mode->currentIndex();
+    if( (aesVersion < 0) || (aesVersion > 1) )
     {
         Base::Utils::Widgets::AlertPopup("Invalid aes algo", "Invalid algo");
         return false;
     }
-
-    // Validate input
-    if( this->inputBytes.length() < 16 || this->inputBytes.length() % CMAC_AES_BLOCK_SIZE != 0 )
+    if( this->key.length() != keySizes[aesVersion] )
     {
-        Base::Utils::Widgets::AlertPopup("Invalid payload length", QString("Payload needs to be greater than %1 and aligned with %1").arg(CMAC_AES_BLOCK_SIZE));
+        Base::Utils::Widgets::AlertPopup("Invalid key length", QString("AES%1-CMAC Key length must be %2 bytes").arg(keySizes[aesVersion] * 8).arg(keySizes[aesVersion]));
         return false;
     }
 
     return true;
 }
-

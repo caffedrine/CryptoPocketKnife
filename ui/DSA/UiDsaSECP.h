@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UIDSASECP_H
 
 #include <QWidget>
+#include <QSecurity/Crypto/Common/Algorithms.h>
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class UiDsaSECP; }
@@ -10,13 +11,13 @@ QT_END_NAMESPACE
 struct UiDsaSecp_CurrAlgo
 {
     UiDsaSecp_CurrAlgo() = default;
-    UiDsaSecp_CurrAlgo(QString name, quint32 privKeySizeBytes, quint32 pubKeySizeBytes, int keyId) :
-            name(std::move(name)), pubKeySizeBytes(pubKeySizeBytes), privKeySizeBytes(privKeySizeBytes), algoId(keyId) {};
+    UiDsaSecp_CurrAlgo(QString name, quint32 privKeySizeBytes, quint32 pubKeySizeBytes, Base::Crypto::EllipticCurve curve) :
+            name(std::move(name)), privKeySizeBytes(privKeySizeBytes), pubKeySizeBytes(pubKeySizeBytes), curve(curve) {};
 
     QString name = "";
     quint32 privKeySizeBytes = 0;
     quint32 pubKeySizeBytes = 0;
-    int algoId = -1;
+    Base::Crypto::EllipticCurve curve = Base::Crypto::EllipticCurve::None;
 };
 
 class UiDsaSECP : public QWidget

@@ -1,0 +1,2 @@
+# The real root private key never goes into the repository: keep it offline
+root_key.pem

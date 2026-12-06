@@ -3,7 +3,13 @@
 
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
-#include <CryptoPrimitives/GmacAes.h>
+#include <QSecurity/Crypto/Mac.h>
+#include "src/Utils/CryptoBytes.h"
+
+namespace
+{
+    constexpr int AES_GMAC_TAG_LENGTH = 16;
+}
 
 UiAesGmac::UiAesGmac(QWidget *parent): QMainWindow(parent), ui(new Ui::UiAesGmac)
 {
@@ -39,100 +45,67 @@ void UiAesGmac::on_lineEdit_IV_textChanged()
     this->ui->label_IV->setText( QString("IV (%1 bytes)").arg(this->iv.length()) );
 }
 
+
+// Shows the result of checking a tag
+static void ShowCheckResult(Base::Crypto::Status status)
+{
+    if( status == Base::Crypto::Status::Ok )
+        Base::Utils::Widgets::MsgBoxPopup("MAC Result", "MAC is OK");
+    else if( status == Base::Crypto::Status::AuthenticationFailed )
+        Base::Utils::Widgets::AlertPopup("MAC Result", QString("MAC is NOT ok."));
+    else
+        Base::Utils::Widgets::AlertPopup("Calculation failed", "MAC verification failed: " + CryptoBytes::ErrorText(status));
+}
+
 void UiAesGmac::on_pushButton_CalcMac_clicked()
 {
     if( !this->CheckPreconditions() )
         return;
 
-    uint16_t retVal;
-    uint8_t generatedMac[GMAC_AES_MAC_TAG_LENGTH];
-
-    GmacAes gmac;
-    retVal = gmac.Init((uint8_t *) this->key.toStdString().c_str(), this->key.length(), (uint8_t *) this->iv.toStdString().c_str(), this->iv.length());
-    retVal |= gmac.Update((uint8_t *) this->inputBytes.toStdString().c_str(), this->inputBytes.length());
-    retVal |= gmac.Finish(generatedMac);
-
-    if( retVal == 0 )
-    {
-        this->ui->lineEdit_Mac->setText( QByteArray::fromRawData(reinterpret_cast<const char *>(generatedMac), GMAC_AES_MAC_TAG_LENGTH).toHex(' ') );
-    }
+    const Base::Crypto::Result<Base::Crypto::Bytes> result = Base::Crypto::Mac::Of(Base::Crypto::MacSpec::Gmac(),
+            CryptoBytes::View(this->key), CryptoBytes::View(this->inputBytes), CryptoBytes::View(this->iv));
+    if( result )
+        this->ui->lineEdit_Mac->setText( CryptoBytes::ToQByteArray(result.Value()).toHex(' ') );
     else
-    {
-        Base::Utils::Widgets::AlertPopup("Calculation failed", QString("MAC generation failed with error code %1").arg(retVal));
-    }
+        Base::Utils::Widgets::AlertPopup("Calculation failed", "MAC generation failed: " + CryptoBytes::ErrorText(result.Error()));
 }
 
 void UiAesGmac::on_pushButton_VerifyMac_clicked()
 {
-    int aesVersion = this->ui->comboBox_Mode->currentIndex();
     if( !this->CheckPreconditions() )
         return;
 
-    if( this->mac.length() != GMAC_AES_MAC_TAG_LENGTH )
+    if( this->mac.length() != AES_GMAC_TAG_LENGTH )
     {
-        Base::Utils::Widgets::AlertPopup("Invalid MAC length", "AES-GMAC tag length must be 16 bytes");
+        Base::Utils::Widgets::AlertPopup("Invalid MAC length", QString("AES-GMAC tag length must be %1 bytes").arg(AES_GMAC_TAG_LENGTH));
         return;
     }
 
-    uint32_t  retVal = 0;
-    GmacAes gmac;
-    retVal = gmac.Init((uint8_t *) this->key.toStdString().c_str(), this->key.length(), (uint8_t *) this->iv.toStdString().c_str(), this->iv.length());
-    retVal |= gmac.Update((uint8_t *) this->inputBytes.toStdString().c_str(), this->inputBytes.length());
-    retVal |= gmac.VerifyMac((uint8_t *) this->mac.toStdString().c_str());
-
-    if( retVal == 0 )
-    {
-        Base::Utils::Widgets::MsgBoxPopup("MAC Result", "MAC is OK");
-    }
-    else if( retVal == GMAC_AES_TAG_INCORRECT )
-    {
-        Base::Utils::Widgets::AlertPopup("MAC Result", QString("MAC is NOT ok."));
-    }
-    else
-    {
-        Base::Utils::Widgets::AlertPopup("Calculation failed", QString("MAC verification failed with error code %1").arg(retVal));
-    }
+    ShowCheckResult( Base::Crypto::Mac::Check(Base::Crypto::MacSpec::Gmac(), CryptoBytes::View(this->key),
+                                              CryptoBytes::View(this->inputBytes), CryptoBytes::View(this->mac),
+                                              CryptoBytes::View(this->iv)) );
 }
 
 bool UiAesGmac::CheckPreconditions()
 {
-    int aesVersion = this->ui->comboBox_Mode->currentIndex();
-
-    // Validate key
-    if( aesVersion == 0 )
-    {
-        if( this->key.length() != GMAC_AES_GCM_KEY_SIZE_128 )
-        {
-            Base::Utils::Widgets::AlertPopup("Invalid key length", "AES128-GMAC Key length must be 16 bytes");
-            return false;
-        }
-    }
-    else if( aesVersion == 1 )
-    {
-        if( this->key.length() != GMAC_AES_GCM_KEY_SIZE_192 )
-        {
-            Base::Utils::Widgets::AlertPopup("Invalid key length", "AES256-GMAC Key length must be 24 bytes");
-            return false;
-        }
-    }
-    else if( aesVersion == 2 )
-    {
-        if( this->key.length() != GMAC_AES_GCM_KEY_SIZE_256 )
-        {
-            Base::Utils::Widgets::AlertPopup("Invalid key length", "AES256-GMAC Key length must be 32 bytes");
-            return false;
-        }
-    }
-    else
+    // The mode list: AES-128, AES-192, AES-256
+    static const int keySizes[] = {16, 24, 32};
+    const int aesVersion = this->ui->comboBox_Mode->currentIndex();
+    if( (aesVersion < 0) || (aesVersion > 2) )
     {
         Base::Utils::Widgets::AlertPopup("Invalid aes algo", "Invalid algo");
         return false;
     }
+    if( this->key.length() != keySizes[aesVersion] )
+    {
+        Base::Utils::Widgets::AlertPopup("Invalid key length", QString("AES%1-GMAC Key length must be %2 bytes").arg(keySizes[aesVersion] * 8).arg(keySizes[aesVersion]));
+        return false;
+    }
 
     // Validate IV
-    if( iv.length() < 12 || iv.length() > 16 )
+    if( this->iv.isEmpty() )
     {
-        Base::Utils::Widgets::AlertPopup("Invalid IV length", "IV length must be from 12 to 16 bytes");
+        Base::Utils::Widgets::AlertPopup("Invalid IV length", "IV length cannot be 0");
         return false;
     }
 

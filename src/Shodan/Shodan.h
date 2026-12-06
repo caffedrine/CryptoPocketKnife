@@ -6,7 +6,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QNetworkAccessManager>
-#include <QHttp/HttpWebRequest.h>
+#include <QHttp/HttpJsonClient.h>
 
 #if !defined(DLL_DECL_SPEC)
 #define DLL_DECL_SPEC
@@ -102,9 +102,10 @@ public:
 
 protected:
     QJsonDocument CallApi(QNetworkAccessManager::Operation method, const QString& endpoint);
+    QString MaskApiKey(QString text) const;     // text with the API key replaced by "xxx"
 
 private:
-    HttpWebRequest *http = nullptr;
+    HttpJsonClient *http = nullptr;
     QString ApiKey = "";
 
 };

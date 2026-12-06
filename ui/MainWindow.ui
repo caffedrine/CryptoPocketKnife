@@ -91,6 +91,7 @@
     </property>
     <addaction name="action_NewTab"/>
     <addaction name="separator"/>
+    <addaction name="actionExit_NoSaveWs"/>
     <addaction name="action_Exit"/>
    </widget>
    <widget class="QMenu" name="menuHelp">
@@ -99,9 +100,14 @@
     </property>
     <addaction name="action_Logs"/>
     <addaction name="separator"/>
+    <addaction name="action_OnlineHelp"/>
+    <addaction name="action_OfflineHelp"/>
+    <addaction name="separator"/>
     <addaction name="action_BugReport"/>
     <addaction name="action_FeatureRequest"/>
     <addaction name="action_CheckForUpdates"/>
+    <addaction name="separator"/>
+    <addaction name="action_License"/>
     <addaction name="separator"/>
     <addaction name="action_About"/>
    </widget>
@@ -180,6 +186,26 @@
   <action name="action_NewTab">
    <property name="text">
     <string>New tab</string>
+   </property>
+  </action>
+  <action name="action_License">
+   <property name="text">
+    <string>License</string>
+   </property>
+  </action>
+  <action name="action_OnlineHelp">
+   <property name="text">
+    <string>Online Help</string>
+   </property>
+  </action>
+  <action name="action_OfflineHelp">
+   <property name="text">
+    <string>Offline Help</string>
+   </property>
+  </action>
+  <action name="actionExit_NoSaveWs">
+   <property name="text">
+    <string>Exit without Save</string>
    </property>
   </action>
  </widget>

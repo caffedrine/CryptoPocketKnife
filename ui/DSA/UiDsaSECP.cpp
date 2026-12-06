@@ -1,9 +1,38 @@
 #include "UiDsaSECP.h"
 #include "ui_UiDsaSECP.h"
+#include <optional>
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
-#include <CryptoPrimitives/DsaSecp.h>
-#include <QCrypto/Rng.h>
+#include <QSecurity/Crypto/Keys.h>
+#include <QSecurity/Crypto/Signature.h>
+#include "src/Utils/CryptoBytes.h"
+
+namespace
+{
+    // The message is signed as it is, as a digest: the hash whose digest has its size. Empty when no hash has it
+    std::optional<Base::Crypto::HashAlgorithm> DigestHashOfSize(qsizetype size)
+    {
+        switch( size )
+        {
+            case 20: return Base::Crypto::HashAlgorithm::Sha1;
+            case 28: return Base::Crypto::HashAlgorithm::Sha224;
+            case 32: return Base::Crypto::HashAlgorithm::Sha256;
+            case 48: return Base::Crypto::HashAlgorithm::Sha384;
+            case 64: return Base::Crypto::HashAlgorithm::Sha512;
+            default: return std::nullopt;
+        }
+    }
+
+    // ECDSA over a message that already is a digest, signatures as r || s
+    Base::Crypto::SignatureSpec DigestSignatureSpec(Base::Crypto::HashAlgorithm hash)
+    {
+        Base::Crypto::SignatureSpec spec = Base::Crypto::SignatureSpec::Ecdsa(hash, Base::Crypto::SignatureEncoding::Raw);
+        spec.InputIsDigest = true;
+        return spec;
+    }
+
+    const QString DigestSizesText = "20 (SHA-1), 28 (SHA-224), 32 (SHA-256), 48 (SHA-384) or 64 (SHA-512) bytes";
+}
 UiDsaSECP::UiDsaSECP(QWidget *parent): QWidget(parent), ui(new Ui::UiDsaSECP)
 {
     ui->setupUi(this);
@@ -26,16 +55,16 @@ void UiDsaSECP::on_comboBox_AlgoName_currentTextChanged()
     // Secp keys sizes
     static QList secpKeysInfo = {
             // secp r1 sizes
-            UiDsaSecp_CurrAlgo("secp160r1 (P-160)", 20, 40, Base::CryptoPrimitives::secp160r1),
-            UiDsaSecp_CurrAlgo("secp224r1 (P-224)", 28, 56, Base::CryptoPrimitives::secp224r1),
-            UiDsaSecp_CurrAlgo("secp256r1 (P-256)", 32, 64, Base::CryptoPrimitives::secp256r1),
-            UiDsaSecp_CurrAlgo("secp384r1 (P-384)", 48, 96, Base::CryptoPrimitives::secp384r1),
-            UiDsaSecp_CurrAlgo("secp521r1 (P-521)", 66, 132, Base::CryptoPrimitives::secp521r1),
+            UiDsaSecp_CurrAlgo("secp160r1 (P-160)", 20, 40, Base::Crypto::EllipticCurve::Secp160r1),
+            UiDsaSecp_CurrAlgo("secp224r1 (P-224)", 28, 56, Base::Crypto::EllipticCurve::Secp224r1),
+            UiDsaSecp_CurrAlgo("secp256r1 (P-256)", 32, 64, Base::Crypto::EllipticCurve::Secp256r1),
+            UiDsaSecp_CurrAlgo("secp384r1 (P-384)", 48, 96, Base::Crypto::EllipticCurve::Secp384r1),
+            UiDsaSecp_CurrAlgo("secp521r1 (P-521)", 66, 132, Base::Crypto::EllipticCurve::Secp521r1),
 
             // secp K1 sizes
-            UiDsaSecp_CurrAlgo("secp192k1", 24, 48, Base::CryptoPrimitives::secp192k1),
-            UiDsaSecp_CurrAlgo("secp224k1", 28, 56, Base::CryptoPrimitives::secp224k1),
-            UiDsaSecp_CurrAlgo("secp256k1", 32, 64, Base::CryptoPrimitives::secp256k1)
+            UiDsaSecp_CurrAlgo("secp192k1", 24, 48, Base::Crypto::EllipticCurve::Secp192k1),
+            UiDsaSecp_CurrAlgo("secp224k1", 28, 56, Base::Crypto::EllipticCurve::Secp224k1),
+            UiDsaSecp_CurrAlgo("secp256k1", 32, 64, Base::Crypto::EllipticCurve::Secp256k1)
     };
 
     // find the match in combobox and populate output strings
@@ -56,7 +85,7 @@ void UiDsaSECP::on_comboBox_AlgoName_currentTextChanged()
         this->currAlgo.name = "";
         this->currAlgo.pubKeySizeBytes = 0;
         this->currAlgo.privKeySizeBytes = 0;
-        this->currAlgo.algoId = -1;
+        this->currAlgo.curve = Base::Crypto::EllipticCurve::None;
     }
 
     // Update the ui
@@ -96,8 +125,13 @@ void UiDsaSECP::on_textEdit_Message_textChanged()
 
 void UiDsaSECP::on_pushButton_GenerateKeysPair_clicked()
 {
-    QByteArray currBytes = Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->textEdit_privateKey->text());
+    if( this->currAlgo.curve == Base::Crypto::EllipticCurve::None )
+    {
+        Base::Utils::Widgets::AlertPopup("Invalid curve", "Select a curve first");
+        return;
+    }
 
+    QByteArray currBytes = Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->textEdit_privateKey->text());
     if( !currBytes.isEmpty() && currBytes.length() != this->currAlgo.privKeySizeBytes)
     {
         Base::Utils::Widgets::AlertPopup("Invalid input",
@@ -105,20 +139,43 @@ void UiDsaSECP::on_pushButton_GenerateKeysPair_clicked()
         return;
     }
 
-    // Generate a new key if input is empty
+    const Base::Crypto::KeyParams params = Base::Crypto::KeyParams::Ec(this->currAlgo.curve);
+    Base::Crypto::Result<Base::Crypto::PublicKey> publicKey = Base::Crypto::Status::InvalidState;
     if( currBytes.isEmpty() )
     {
-        currBytes = Base::Crypto::Rng::GetRandomBytes(this->currAlgo.privKeySizeBytes);
-        currBytes[0] = 0x00; // all keys starting with 0x00 will be valid? don't know why.
-        this->ui->textEdit_privateKey->setText(currBytes.toHex(' '));
+        // Generate a new pair if no private key is given
+        const Base::Crypto::Result<Base::Crypto::KeyPair> pair = Base::Crypto::Keys::Generate(params);
+        if( !pair )
+        {
+            Base::Utils::Widgets::AlertPopup("Key generation failed", CryptoBytes::ErrorText(pair.Error()));
+            return;
+        }
+        this->ui->textEdit_privateKey->setText(CryptoBytes::ToQByteArray(pair.Value().Private.Data).toHex(' '));
+        publicKey = pair.Value().Public;
+    }
+    else
+    {
+        // Calculate the public key of the given private key
+        const Base::Crypto::Result<Base::Crypto::PrivateKey> privateKey = Base::Crypto::Keys::ImportPrivateKey(Base::Crypto::KeyFormat::Canonical, CryptoBytes::View(currBytes), params);
+        if( !privateKey )
+        {
+            Base::Utils::Widgets::AlertPopup("Invalid private key", CryptoBytes::ErrorText(privateKey.Error()));
+            return;
+        }
+        publicKey = Base::Crypto::Keys::PublicKeyOf(privateKey.Value());
     }
 
-    // Calculate the public key
-    Base::CryptoPrimitives::DsaSecp secpHandler( (Base::CryptoPrimitives::dsa_secp_curve_t )currAlgo.algoId);
-    QByteArray publicKey = Base::Utils::ByteArrays::StdVectorToQByteArray(secpHandler.CalcPubKey( Base::Utils::ByteArrays::QByteArrayToStdVector(currBytes) ));
+    // The public key as X || Y, without the 04 prefix
+    const Base::Crypto::Result<Base::Crypto::Bytes> publicXY = publicKey ? Base::Crypto::Keys::ExportPublicKey(publicKey.Value(), Base::Crypto::KeyFormat::EcXY)
+                                                                         : Base::Crypto::Result<Base::Crypto::Bytes>(publicKey.Error());
+    if( !publicXY )
+    {
+        Base::Utils::Widgets::AlertPopup("Public key calculation failed", CryptoBytes::ErrorText(publicXY.Error()));
+        return;
+    }
 
     // Send it to the ui
-    this->ui->textEdit_publicKey->setText(publicKey.toHex(' '));
+    this->ui->textEdit_publicKey->setText(CryptoBytes::ToQByteArray(publicXY.Value()).toHex(' '));
     this->ui->textEdit_privateKey->setCursorPosition(QTextCursor::Start);
     this->ui->textEdit_publicKey->setCursorPosition(QTextCursor::Start);
 }
@@ -131,34 +188,44 @@ void UiDsaSECP::on_pushButton_Clear_clicked()
 
 void UiDsaSECP::on_pushButton_CalculateSignature_clicked()
 {
-    // Calculate SHA-512 hash of the message
+    // The message is the digest to sign
     QByteArray message = Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->textEdit_Message->toPlainText());
     if (message.isEmpty())
     {
         this->ui->textEdit_Signature->clear();
         return;
     }
-    std::vector<std::byte> privKey = Base::Utils::ByteArrays::QByteArrayToStdVector(Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->textEdit_privateKey->text()));
-
-    // Input message cannot be longer than the private key size
-    if (message.length() > privKey.size())
+    const std::optional<Base::Crypto::HashAlgorithm> hash = DigestHashOfSize(message.length());
+    if( !hash )
     {
-        Base::Utils::Widgets::AlertPopup("Invalid input", QString("Message length (%1 bytes) cannot be longer than private key size (%2 bytes)!\nHash the message before signing it!").arg(message.length()).arg(privKey.size()));
+        Base::Utils::Widgets::AlertPopup("Invalid input", QString("The message (%1 bytes) is signed as a digest: hash it first. It must be %2").arg(message.length()).arg(DigestSizesText));
         return;
     }
 
-    // Perform signature calculation over the hash
-    Base::CryptoPrimitives::DsaSecp secpHandler((Base::CryptoPrimitives::dsa_secp_curve_t) currAlgo.algoId);
-    std::vector<std::byte> signature = secpHandler.SignData(reinterpret_cast<uint8_t *>(message.data()), message.length(), privKey);
-    this->ui->textEdit_Signature->setText(Base::Utils::ByteArrays::StdVectorToQByteArray(signature).toHex(' '));
+    const QByteArray privKeyBytes = Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->textEdit_privateKey->text());
+    const Base::Crypto::Result<Base::Crypto::PrivateKey> privateKey = Base::Crypto::Keys::ImportPrivateKey(Base::Crypto::KeyFormat::Canonical, CryptoBytes::View(privKeyBytes), Base::Crypto::KeyParams::Ec(this->currAlgo.curve));
+    if( !privateKey )
+    {
+        Base::Utils::Widgets::AlertPopup("Invalid private key", CryptoBytes::ErrorText(privateKey.Error()));
+        return;
+    }
+
+    // Perform signature calculation over the digest
+    const Base::Crypto::Result<Base::Crypto::Bytes> signature = Base::Crypto::Signer::Sign(DigestSignatureSpec(*hash), privateKey.Value(), CryptoBytes::View(message));
+    if( !signature )
+    {
+        Base::Utils::Widgets::AlertPopup("Signature failed", CryptoBytes::ErrorText(signature.Error()));
+        return;
+    }
+    this->ui->textEdit_Signature->setText(CryptoBytes::ToQByteArray(signature.Value()).toHex(' '));
     // Move cursor to the beginning
     this->ui->textEdit_Signature->setCursorPosition(QTextCursor::Start);
 }
 
 void UiDsaSECP::on_pushButton_VerifySignature_clicked()
 {
-    QByteArray publicKey = Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->textEdit_publicKey->text());
-    if (publicKey.isEmpty())
+    QByteArray publicKeyBytes = Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->textEdit_publicKey->text());
+    if (publicKeyBytes.isEmpty())
     {
         Base::Utils::Widgets::AlertPopup("Invalid public key", "Public key is empty!");
         return;
@@ -168,35 +235,41 @@ void UiDsaSECP::on_pushButton_VerifySignature_clicked()
     if (message.isEmpty())
     {
         Base::Utils::Widgets::AlertPopup("Invalid message", "Message is empty!");
-
+        return;
+    }
+    const std::optional<Base::Crypto::HashAlgorithm> hash = DigestHashOfSize(message.length());
+    if( !hash )
+    {
+        Base::Utils::Widgets::AlertPopup("Invalid input", QString("The message (%1 bytes) is verified as a digest: hash it first. It must be %2").arg(message.length()).arg(DigestSizesText));
         return;
     }
 
     QByteArray signature = Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->textEdit_Signature->text());
-    if (message.isEmpty())
+    if (signature.isEmpty())
     {
         Base::Utils::Widgets::AlertPopup("Invalid signature", "Signature cannot be empty!");
         return;
     }
 
-    // Input message cannot be longer than the private key size
-    if (message.length() > publicKey.length()/2)
+    // The public key as X || Y, without the 04 prefix
+    const Base::Crypto::Result<Base::Crypto::PublicKey> publicKey = Base::Crypto::Keys::ImportPublicKey(Base::Crypto::KeyFormat::EcXY, CryptoBytes::View(publicKeyBytes), Base::Crypto::KeyParams::Ec(this->currAlgo.curve));
+    if( !publicKey )
     {
-        Base::Utils::Widgets::AlertPopup("Invalid input", QString("Message length (%1 bytes) cannot be longer than public key size (%2 bytes)!\nHash the message to have a shorter length before sign/verify!").arg(message.length()).arg(publicKey.length()/2));
+        Base::Utils::Widgets::AlertPopup("Invalid public key", CryptoBytes::ErrorText(publicKey.Error()));
         return;
     }
 
-    Base::CryptoPrimitives::DsaSecp secpHandler((Base::CryptoPrimitives::dsa_secp_curve_t) currAlgo.algoId);
-    bool result = secpHandler.VerifySignature(reinterpret_cast<uint8_t *>(message.data()), message.length(), Base::Utils::ByteArrays::QByteArrayToStdVector(publicKey), Base::Utils::ByteArrays::QByteArrayToStdVector(signature));
-
-    if( result )
+    const Base::Crypto::Status status = Base::Crypto::Verifier::Check(DigestSignatureSpec(*hash), publicKey.Value(), CryptoBytes::View(message), CryptoBytes::View(signature));
+    if( status == Base::Crypto::Status::Ok )
     {
         Base::Utils::Widgets::MsgBoxPopup("Signature OK", "Signature matches the public key!");
     }
-    else
+    else if( status == Base::Crypto::Status::AuthenticationFailed )
     {
         Base::Utils::Widgets::ErrorPopup("Signature NOT ok", "Signature does NOT match the public key!");
     }
+    else
+    {
+        Base::Utils::Widgets::ErrorPopup("Verification failed", CryptoBytes::ErrorText(status));
+    }
 }
-
-

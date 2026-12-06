@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UIHMACSHA_H
 
 #include <QMainWindow>
+#include <QSecurity/Crypto/Mac.h>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -30,6 +31,7 @@ private:
     QByteArray mac, key;
 
     bool CheckPreconditions();
+    Base::Crypto::MacSpec GetMacSpec() const;    // The HMAC of the selected mode
 };
 
 

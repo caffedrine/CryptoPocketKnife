@@ -2,7 +2,7 @@
 #include "UiMathExpEval.h"
 #include "ui_UiMathExpEval.h"
 
-#include <QWidgetMathEvaluator/UiMathEvaluator.h>
+#include <QMathEvaluatorWidget/UiMathEvaluator.h>
 
 UiMathExpEval::UiMathExpEval(QWidget *parent): QWidget(parent), ui(new Ui::UiMathExpEval)
 {

@@ -4,7 +4,13 @@
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
 
-#include <CryptoPrimitives/AeAesGcm.h>
+#include <QSecurity/Crypto/Aead.h>
+#include "src/Utils/CryptoBytes.h"
+
+namespace
+{
+    constexpr int AES_GCM_TAG_LENGTH = 16;
+}
 
 UiAeAesGcm::UiAeAesGcm(QWidget *parent): QMainWindow(parent), ui(new Ui::UiAeAesGcm)
 {
@@ -54,36 +60,17 @@ void UiAeAesGcm::on_lineEdit_IV_textChanged()
 
 bool UiAeAesGcm::CheckPreconditions()
 {
-    int aesVersion = this->ui->comboBox_Mode->currentIndex();
-
-    // Validate key
-    if( aesVersion == 0 )
-    {
-        if( this->key.length() != AE_AES_GCM_KEY_SIZE_128 )
-        {
-            Base::Utils::Widgets::AlertPopup("Invalid key length", "AES128-GCM Key length must be 16 bytes");
-            return false;
-        }
-    }
-    else if( aesVersion == 1 )
-    {
-        if( this->key.length() != AE_AES_GCM_KEY_SIZE_192 )
-        {
-            Base::Utils::Widgets::AlertPopup("Invalid key length", "AES192-GCM Key length must be 24 bytes");
-            return false;
-        }
-    }
-    else if(aesVersion == 2 )
-    {
-        if( this->key.length() != AE_AES_GCM_KEY_SIZE_256 )
-        {
-            Base::Utils::Widgets::AlertPopup("Invalid key length", "AES256-GCM Key length must be 32 bytes");
-            return false;
-        }
-    }
-    else
+    // The mode list: AES-128, AES-192, AES-256
+    static const int keySizes[] = {16, 24, 32};
+    const int aesVersion = this->ui->comboBox_Mode->currentIndex();
+    if( (aesVersion < 0) || (aesVersion > 2) )
     {
         Base::Utils::Widgets::AlertPopup("Invalid AES algo", "Invalid algo");
+        return false;
+    }
+    if( this->key.length() != keySizes[aesVersion] )
+    {
+        Base::Utils::Widgets::AlertPopup("Invalid key length", QString("AES%1-GCM Key length must be %2 bytes").arg(keySizes[aesVersion] * 8).arg(keySizes[aesVersion]));
         return false;
     }
 
@@ -101,36 +88,20 @@ void UiAeAesGcm::on_pushButton_Encrypt_clicked()
     if( !this->CheckPreconditions() )
         return;
 
-    uint16_t retVal;
-    uint8_t outTag[AE_AES_GCM_TAG_LENGTH];
-
-    uint8_t encData[this->inputEncDecBytes.length()];
-    uint32_t endDataLen = this->inputEncDecBytes.length();
-    uint32_t encDataIdx = 0;
-
-    AeAesGcmEncrypt enc;
-    retVal = enc.Init((uint8_t *) this->key.toStdString().c_str(), this->key.length(),
-                      (uint8_t *) this->iv.toStdString().c_str(), this->iv.length() );
-
-    // additional data shall be added before data to be ciphered
-    if( !this->inputAuthBytes.isEmpty() )
-        retVal |= enc.AddAuthData((uint8_t *) this->inputAuthBytes.toStdString().c_str(), this->inputAuthBytes.length());
-
-    retVal |= enc.AddEncData((uint8_t *) this->inputEncDecBytes.toStdString().c_str(), this->inputEncDecBytes.length(),
-                             &encData[encDataIdx], &endDataLen);
-    encDataIdx += endDataLen;
-    endDataLen = this->inputEncDecBytes.length() - encDataIdx;
-    retVal |= enc.Finish(&encData[encDataIdx], &endDataLen, outTag);
-
-    if( retVal == 0 )
+    // The ciphertext followed by the full 16-byte tag (RFC 5116)
+    const Base::Crypto::Result<Base::Crypto::Bytes> result = Base::Crypto::AeadEncryptor::Encrypt(
+            Base::Crypto::AeadSpec::Gcm(), CryptoBytes::View(this->key), CryptoBytes::View(this->iv),
+            CryptoBytes::View(this->inputEncDecBytes), CryptoBytes::View(this->inputAuthBytes));
+    if( !result )
     {
-        this->ui->textEdit_OutputData->setText( QByteArray(reinterpret_cast<const char *>(encData), this->inputEncDecBytes.length()).toHex(' ') );
-        this->ui->lineEdit_Mac->setText( QByteArray(reinterpret_cast<const char *>(outTag), AE_AES_GCM_TAG_LENGTH).toHex(' ') );
+        Base::Utils::Widgets::AlertPopup("Calculation failed", "Encryption failed: " + CryptoBytes::ErrorText(result.Error()));
+        return;
     }
-    else
-    {
-        Base::Utils::Widgets::AlertPopup("Calculation failed", QString("Encryption failed with error code %1").arg(retVal));
-    }
+
+    const QByteArray output = CryptoBytes::ToQByteArray(result.Value());
+    const qsizetype cipherLen = output.size() - AES_GCM_TAG_LENGTH;
+    this->ui->textEdit_OutputData->setText( output.left(cipherLen).toHex(' ') );
+    this->ui->lineEdit_Mac->setText( output.mid(cipherLen).toHex(' ') );
 }
 
 void UiAeAesGcm::on_pushButton_Decrypt_clicked()
@@ -138,31 +109,27 @@ void UiAeAesGcm::on_pushButton_Decrypt_clicked()
     if( !this->CheckPreconditions() )
         return;
 
-    uint16_t retVal;
-    uint8_t decData[this->inputEncDecBytes.length()];
-    uint32_t decDataLen = this->inputEncDecBytes.length();
-    uint32_t decDataIdx = 0;
-
-    AeAesGcmDecrypt dec;
-    retVal = dec.Init((uint8_t *) this->key.toStdString().c_str(), this->key.length(), (uint8_t *) this->iv.toStdString().c_str(), this->iv.length() );
-    // additional data shall be added before data to be ciphered
-    if( !this->inputAuthBytes.isEmpty() )
-        retVal |= dec.AddAuthData((uint8_t *) this->inputAuthBytes.toStdString().c_str(), this->inputAuthBytes.length());
-    retVal |= dec.AddDecData((uint8_t *) this->inputEncDecBytes.toStdString().c_str(), this->inputEncDecBytes.length(), &decData[decDataIdx], &decDataLen);
-    decDataIdx += decDataLen;
-    decDataLen = this->inputEncDecBytes.length() - decDataIdx;
-    retVal |= dec.Finish(&decData[decDataIdx], &decDataLen, (uint8_t *) this->mac.toStdString().c_str());
-
-    if( retVal == 0 )
+    if( this->mac.length() != AES_GCM_TAG_LENGTH )
     {
-        this->ui->textEdit_OutputData->setText( QByteArray(reinterpret_cast<const char *>(decData), this->inputEncDecBytes.length()).toHex(' ') );
+        Base::Utils::Widgets::AlertPopup("Invalid tag length", QString("The TAG must be %1 bytes").arg(AES_GCM_TAG_LENGTH));
+        return;
     }
-    else if(retVal == AE_AES_GCM_ERR_TAG_VERIFICATION)
+
+    const QByteArray cipherAndTag = this->inputEncDecBytes + this->mac;
+    const Base::Crypto::Result<Base::Crypto::SecureBytes> result = Base::Crypto::AeadDecryptor::Decrypt(
+            Base::Crypto::AeadSpec::Gcm(), CryptoBytes::View(this->key), CryptoBytes::View(this->iv),
+            CryptoBytes::View(cipherAndTag), CryptoBytes::View(this->inputAuthBytes));
+
+    if( result )
+    {
+        this->ui->textEdit_OutputData->setText( CryptoBytes::ToQByteArray(result.Value()).toHex(' ') );
+    }
+    else if( result.Error() == Base::Crypto::Status::AuthenticationFailed )
     {
         Base::Utils::Widgets::AlertPopup("Auth failed", QString("Incorrect TAG"));
     }
     else
     {
-        Base::Utils::Widgets::AlertPopup("Calculation failed", QString("Encryption failed with error code %1").arg(retVal));
+        Base::Utils::Widgets::AlertPopup("Calculation failed", "Decryption failed: " + CryptoBytes::ErrorText(result.Error()));
     }
 }

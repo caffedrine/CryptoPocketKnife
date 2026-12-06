@@ -4,7 +4,6 @@
 #include <QRandomGenerator>
 #include <eddsa.h>
 
-#include <QCrypto/Hash.h>
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
 

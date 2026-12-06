@@ -3,8 +3,8 @@
 
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
-#include <CryptoPrimitives/HmacSha1.h>
-#include <CryptoPrimitives/HmacSha2.h>
+#include <QSecurity/Crypto/Mac.h>
+#include "src/Utils/CryptoBytes.h"
 
 UiHmacSha::UiHmacSha(QWidget *parent): QMainWindow(parent), ui(new Ui::UiHmacSha)
 {
@@ -35,10 +35,20 @@ void UiHmacSha::on_lineEdit_Key_textChanged()
 }
 
 
+
+// Shows the result of checking a tag
+static void ShowCheckResult(Base::Crypto::Status status)
+{
+    if( status == Base::Crypto::Status::Ok )
+        Base::Utils::Widgets::MsgBoxPopup("MAC Result", "MAC is OK");
+    else if( status == Base::Crypto::Status::AuthenticationFailed )
+        Base::Utils::Widgets::AlertPopup("MAC Result", QString("MAC is NOT ok."));
+    else
+        Base::Utils::Widgets::AlertPopup("Calculation failed", "MAC verification failed: " + CryptoBytes::ErrorText(status));
+}
+
 bool UiHmacSha::CheckPreconditions()
 {
-    int aesVersion = this->ui->comboBox_Mode->currentIndex();
-
     // Validate key
     if(this->key.length() == 0)
     {
@@ -49,53 +59,28 @@ bool UiHmacSha::CheckPreconditions()
     return true;
 }
 
+Base::Crypto::MacSpec UiHmacSha::GetMacSpec() const
+{
+    // The mode list: HMAC-SHA1, HMAC-SHA256, HMAC-SHA384
+    switch( this->ui->comboBox_Mode->currentIndex() )
+    {
+        case 0:  return Base::Crypto::MacSpec::Hmac(Base::Crypto::HashAlgorithm::Sha1);
+        case 1:  return Base::Crypto::MacSpec::Hmac(Base::Crypto::HashAlgorithm::Sha256);
+        default: return Base::Crypto::MacSpec::Hmac(Base::Crypto::HashAlgorithm::Sha384);
+    }
+}
+
 void UiHmacSha::on_pushButton_CalcMac_clicked()
 {
     if( !this->CheckPreconditions() )
         return;
 
-    uint16_t retVal;
-
-
-    if( this->ui->comboBox_Mode->currentIndex() == 0 )
-    {
-        uint8_t generatedMac[HMAC_SHA1_MAC_LENGTH];
-
-        HmacSha1 hmac1;
-        retVal = hmac1.Init((uint8_t *) this->key.toStdString().c_str(), this->key.length());
-        retVal |= hmac1.Update((uint8_t *) this->inputBytes.toStdString().c_str(), this->inputBytes.length());
-        retVal |= hmac1.Finish(generatedMac);
-        if(retVal == 0)
-            this->ui->lineEdit_Mac->setText(QByteArray::fromRawData(reinterpret_cast<const char *>(generatedMac), HMAC_SHA1_MAC_LENGTH).toHex(' '));
-    }
-    else if(ui->comboBox_Mode->currentIndex() == 1)
-    {
-        uint8_t generatedMac[HMAC_SHA2_256_MAC_LEN];
-
-        HmacSha2 hmac2(HMAC_SHA2_256);
-        retVal = hmac2.Init((uint8_t *) this->key.toStdString().c_str(), this->key.length());
-        retVal |= hmac2.Update((uint8_t *) this->inputBytes.toStdString().c_str(), this->inputBytes.length());
-        retVal |= hmac2.Finish(generatedMac);
-        if(retVal == 0)
-            this->ui->lineEdit_Mac->setText(QByteArray::fromRawData(reinterpret_cast<const char *>(generatedMac), HMAC_SHA2_256_MAC_LEN).toHex(' '));
-    }
-    else if(ui->comboBox_Mode->currentIndex() == 2)
-    {
-        uint8_t generatedMac[HMAC_SHA2_384_MAC_LEN];
-
-        HmacSha2 hmac2(HMAC_SHA2_384);
-        retVal = hmac2.Init((uint8_t *) this->key.toStdString().c_str(), this->key.length());
-        retVal |= hmac2.Update((uint8_t *) this->inputBytes.toStdString().c_str(), this->inputBytes.length());
-        retVal |= hmac2.Finish(generatedMac);
-        if(retVal == 0)
-            this->ui->lineEdit_Mac->setText(QByteArray::fromRawData(reinterpret_cast<const char *>(generatedMac), HMAC_SHA2_384_MAC_LEN).toHex(' '));
-    }
-
-    if( retVal != 0 )
-    {
-        Base::Utils::Widgets::AlertPopup("Calculation failed", QString("MAC generation failed with error code %1").arg(retVal));
-    }
-
+    const Base::Crypto::Result<Base::Crypto::Bytes> result = Base::Crypto::Mac::Of(this->GetMacSpec(),
+            CryptoBytes::View(this->key), CryptoBytes::View(this->inputBytes));
+    if( result )
+        this->ui->lineEdit_Mac->setText( CryptoBytes::ToQByteArray(result.Value()).toHex(' ') );
+    else
+        Base::Utils::Widgets::AlertPopup("Calculation failed", "MAC generation failed: " + CryptoBytes::ErrorText(result.Error()));
 }
 
 void UiHmacSha::on_pushButton_VerifyMac_clicked()
@@ -103,4 +88,6 @@ void UiHmacSha::on_pushButton_VerifyMac_clicked()
     if( !this->CheckPreconditions() )
         return;
 
+    ShowCheckResult( Base::Crypto::Mac::Check(this->GetMacSpec(), CryptoBytes::View(this->key),
+                                              CryptoBytes::View(this->inputBytes), CryptoBytes::View(this->mac)) );
 }

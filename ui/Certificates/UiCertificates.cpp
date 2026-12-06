@@ -9,7 +9,6 @@
 
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
-#include <QCrypto/X509Certificate.h>
 
 UiCertificates::UiCertificates(QWidget *parent): QWidget(parent), ui(new Ui::UiCertificates)
 {
@@ -124,7 +123,13 @@ void UiCertificates::ParseCert()
 
     ui->textEdit_certificates_Parse_ParsedCertificate->clear();
 
-    ui->textEdit_certificates_Parse_ParsedCertificate->append(Base::Crypto::x509::GetCertHumanReadableFormat(this->LastParsedCert) + "\n");
+    X509Certificate parsedCert;
+    if( !parsedCert.LoadDer(this->LastParsedCert) && !parsedCert.IsLoaded() )
+    {
+        this->Status_EndWithError("Failed to parse input certificate");
+        return;
+    }
+    ui->textEdit_certificates_Parse_ParsedCertificate->append(parsedCert.GenerateHumanReadableFormat() + "\n");
     if( this->ui->checkBox_CertOpensslOutput->isChecked() )
     {
         // Use openssl to parse certificate
