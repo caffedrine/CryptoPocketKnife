@@ -2,7 +2,9 @@
 #define CRYPTOPOCKETKNIFE_UIDSASECP_H
 
 #include <QWidget>
+#include <optional>
 #include <QSecurity/Crypto/Common/Algorithms.h>
+#include <QSecurity/Crypto/Signature.h>
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class UiDsaSECP; }
@@ -41,6 +43,9 @@ private slots:
     void on_comboBox_AlgoName_currentTextChanged();
 
 private:
+    // The signature spec for the selected prehash; empty (after telling the user) when the message does not fit it
+    std::optional<Base::Crypto::SignatureSpec> CurrentSpec(qsizetype messageSize, const QString &action) const;
+
     Ui::UiDsaSECP *ui;
     UiDsaSecp_CurrAlgo currAlgo;
 };

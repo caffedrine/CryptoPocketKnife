@@ -56,31 +56,62 @@
      </property>
      <layout class="QVBoxLayout" name="verticalLayout_3">
       <item>
-       <layout class="QVBoxLayout" name="verticalLayout">
-        <property name="spacing">
-         <number>1</number>
-        </property>
+       <layout class="QHBoxLayout" name="horizontalLayout_PrivateKey">
         <item>
-         <widget class="QLabel" name="label_PrivateKey">
-          <property name="text">
-           <string notr="true">Private key</string>
+         <layout class="QVBoxLayout" name="verticalLayout_Prehash">
+          <property name="spacing">
+           <number>1</number>
           </property>
-         </widget>
+          <item>
+           <widget class="QLabel" name="label_Prehash">
+            <property name="text">
+             <string>Prehash</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QComboBox" name="comboBox_Prehash">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="toolTip">
+             <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Hash applied to the message before signing/verifying.&lt;/p&gt;&lt;p&gt;&lt;b&gt;None&lt;/b&gt;: the message already is the digest and is signed as it is (20, 28, 32, 48 or 64 bytes).&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
         </item>
         <item>
-         <widget class="QLineEdit" name="textEdit_privateKey">
-          <property name="font">
-           <font>
-            <family>Consolas</family>
-           </font>
+         <layout class="QVBoxLayout" name="verticalLayout">
+          <property name="spacing">
+           <number>1</number>
           </property>
-          <property name="text">
-           <string/>
-          </property>
-          <property name="clearButtonEnabled">
-           <bool>true</bool>
-          </property>
-         </widget>
+          <item>
+           <widget class="QLabel" name="label_PrivateKey">
+            <property name="text">
+             <string notr="true">Private key</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLineEdit" name="textEdit_privateKey">
+            <property name="font">
+             <font>
+              <family>Consolas</family>
+             </font>
+            </property>
+            <property name="text">
+             <string/>
+            </property>
+            <property name="clearButtonEnabled">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+         </layout>
         </item>
        </layout>
       </item>

@@ -23,11 +23,11 @@ namespace
         }
     }
 
-    // ECDSA over a message that already is a digest, signatures as r || s
-    Base::Crypto::SignatureSpec DigestSignatureSpec(Base::Crypto::HashAlgorithm hash)
+    // ECDSA signatures as r || s. With no prehash the message already is a digest over hash
+    Base::Crypto::SignatureSpec EcdsaSpec(Base::Crypto::HashAlgorithm hash, bool inputIsDigest)
     {
         Base::Crypto::SignatureSpec spec = Base::Crypto::SignatureSpec::Ecdsa(hash, Base::Crypto::SignatureEncoding::Raw);
-        spec.InputIsDigest = true;
+        spec.InputIsDigest = inputIsDigest;
         return spec;
     }
 
@@ -36,6 +36,24 @@ namespace
 UiDsaSECP::UiDsaSECP(QWidget *parent): QWidget(parent), ui(new Ui::UiDsaSECP)
 {
     ui->setupUi(this);
+
+    // Prehash options: None signs the message as a digest
+    using Base::Crypto::HashAlgorithm;
+    const QList<QPair<QString, HashAlgorithm>> prehashes = {
+            {"None", HashAlgorithm::None},
+            {"SHA-1", HashAlgorithm::Sha1},
+            {"SHA-224", HashAlgorithm::Sha224},
+            {"SHA-256", HashAlgorithm::Sha256},
+            {"SHA-384", HashAlgorithm::Sha384},
+            {"SHA-512", HashAlgorithm::Sha512},
+            {"SHA3-224", HashAlgorithm::Sha3_224},
+            {"SHA3-256", HashAlgorithm::Sha3_256},
+            {"SHA3-384", HashAlgorithm::Sha3_384},
+            {"SHA3-512", HashAlgorithm::Sha3_512},
+    };
+    for( const auto &prehash : prehashes )
+        this->ui->comboBox_Prehash->addItem(prehash.first, static_cast<int>(prehash.second));
+    this->ui->comboBox_Prehash->setCurrentIndex(0);
 
     this->on_comboBox_AlgoName_currentTextChanged();
     this->ui->comboBox_AlgoName->setCurrentIndex(4); // secp521r1 vby default
@@ -48,6 +66,23 @@ UiDsaSECP::UiDsaSECP(QWidget *parent): QWidget(parent), ui(new Ui::UiDsaSECP)
 UiDsaSECP::~UiDsaSECP()
 {
     delete ui;
+}
+
+std::optional<Base::Crypto::SignatureSpec> UiDsaSECP::CurrentSpec(qsizetype messageSize, const QString &action) const
+{
+    const auto prehash = static_cast<Base::Crypto::HashAlgorithm>(this->ui->comboBox_Prehash->currentData().toInt());
+    if( prehash != Base::Crypto::HashAlgorithm::None )
+        return EcdsaSpec(prehash, false);
+
+    // No prehash: the message is the digest, the hash is the one with its size
+    const std::optional<Base::Crypto::HashAlgorithm> hash = DigestHashOfSize(messageSize);
+    if( !hash )
+    {
+        Base::Utils::Widgets::AlertPopup("Invalid input", QString("With no prehash the message (%1 bytes) is %2 as a digest: hash it first or select a prehash. It must be %3")
+                                                                  .arg(messageSize).arg(action, DigestSizesText));
+        return std::nullopt;
+    }
+    return EcdsaSpec(*hash, true);
 }
 
 void UiDsaSECP::on_comboBox_AlgoName_currentTextChanged()
@@ -195,12 +230,9 @@ void UiDsaSECP::on_pushButton_CalculateSignature_clicked()
         this->ui->textEdit_Signature->clear();
         return;
     }
-    const std::optional<Base::Crypto::HashAlgorithm> hash = DigestHashOfSize(message.length());
-    if( !hash )
-    {
-        Base::Utils::Widgets::AlertPopup("Invalid input", QString("The message (%1 bytes) is signed as a digest: hash it first. It must be %2").arg(message.length()).arg(DigestSizesText));
+    const std::optional<Base::Crypto::SignatureSpec> spec = this->CurrentSpec(message.length(), "signed");
+    if( !spec )
         return;
-    }
 
     const QByteArray privKeyBytes = Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->textEdit_privateKey->text());
     const Base::Crypto::Result<Base::Crypto::PrivateKey> privateKey = Base::Crypto::Keys::ImportPrivateKey(Base::Crypto::KeyFormat::Canonical, CryptoBytes::View(privKeyBytes), Base::Crypto::KeyParams::Ec(this->currAlgo.curve));
@@ -211,7 +243,7 @@ void UiDsaSECP::on_pushButton_CalculateSignature_clicked()
     }
 
     // Perform signature calculation over the digest
-    const Base::Crypto::Result<Base::Crypto::Bytes> signature = Base::Crypto::Signer::Sign(DigestSignatureSpec(*hash), privateKey.Value(), CryptoBytes::View(message));
+    const Base::Crypto::Result<Base::Crypto::Bytes> signature = Base::Crypto::Signer::Sign(*spec, privateKey.Value(), CryptoBytes::View(message));
     if( !signature )
     {
         Base::Utils::Widgets::AlertPopup("Signature failed", CryptoBytes::ErrorText(signature.Error()));
@@ -237,12 +269,9 @@ void UiDsaSECP::on_pushButton_VerifySignature_clicked()
         Base::Utils::Widgets::AlertPopup("Invalid message", "Message is empty!");
         return;
     }
-    const std::optional<Base::Crypto::HashAlgorithm> hash = DigestHashOfSize(message.length());
-    if( !hash )
-    {
-        Base::Utils::Widgets::AlertPopup("Invalid input", QString("The message (%1 bytes) is verified as a digest: hash it first. It must be %2").arg(message.length()).arg(DigestSizesText));
+    const std::optional<Base::Crypto::SignatureSpec> spec = this->CurrentSpec(message.length(), "verified");
+    if( !spec )
         return;
-    }
 
     QByteArray signature = Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->textEdit_Signature->text());
     if (signature.isEmpty())
@@ -259,7 +288,7 @@ void UiDsaSECP::on_pushButton_VerifySignature_clicked()
         return;
     }
 
-    const Base::Crypto::Status status = Base::Crypto::Verifier::Check(DigestSignatureSpec(*hash), publicKey.Value(), CryptoBytes::View(message), CryptoBytes::View(signature));
+    const Base::Crypto::Status status = Base::Crypto::Verifier::Check(*spec, publicKey.Value(), CryptoBytes::View(message), CryptoBytes::View(signature));
     if( status == Base::Crypto::Status::Ok )
     {
         Base::Utils::Widgets::MsgBoxPopup("Signature OK", "Signature matches the public key!");
