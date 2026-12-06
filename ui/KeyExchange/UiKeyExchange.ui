@@ -27,7 +27,7 @@
     <number>0</number>
    </property>
    <item row="0" column="0">
-    <widget class="QTabWidget" name="keyExchange_tabWidget_X25519">
+    <widget class="QTabWidgetExtended" name="keyExchange_tabWidget_X25519">
      <property name="currentIndex">
       <number>2</number>
      </property>
@@ -100,6 +100,12 @@
    <class>UiKexSecp</class>
    <extends>QWidget</extends>
    <header>UiKexSecp.h</header>
+   <container>1</container>
+  </customwidget>
+  <customwidget>
+   <class>QTabWidgetExtended</class>
+   <extends>QTabWidget</extends>
+   <header>QWidgets/QTabWidgetExtended/QTabWidgetExtended.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>

@@ -27,7 +27,7 @@
     <number>0</number>
    </property>
    <item row="0" column="0">
-    <widget class="QTabWidget" name="tabWidget_Signature">
+    <widget class="QTabWidgetExtended" name="tabWidget_Signature">
      <property name="currentIndex">
       <number>0</number>
      </property>
@@ -106,6 +106,12 @@
    <class>UiDsaEd25519</class>
    <extends>QWidget</extends>
    <header>UiDsaEd25519.h</header>
+   <container>1</container>
+  </customwidget>
+  <customwidget>
+   <class>QTabWidgetExtended</class>
+   <extends>QTabWidget</extends>
+   <header>QWidgets/QTabWidgetExtended/QTabWidgetExtended.h</header>
    <container>1</container>
   </customwidget>
  </customwidgets>

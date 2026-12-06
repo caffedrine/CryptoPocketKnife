@@ -92,6 +92,10 @@ void UiCertificates::ParseCert()
     // Also clear output box
     ui->textEdit_certificates_Parse_ParsedCertificate->clear();
 
+    // Nothing entered: nothing to parse, and no error
+    if( ui->textEdit_certificates_Parse_InputCertificate->toPlainText().trimmed().isEmpty() )
+        return;
+
     // Assume RAW hex format
     QString inputContentB64 = this->ParseCertCsrInputStringToB64(ui->textEdit_certificates_Parse_InputCertificate->toPlainText());
     if( inputContentB64.isEmpty() )
@@ -188,6 +192,10 @@ void UiCertificates::ParseCSR()
 
     // Also clear output box
     ui->textEdit_certificates_Parse_ParsedCSR->clear();
+
+    // Nothing entered: nothing to parse, and no error
+    if( ui->textEdit_certificates_ParseCsr_InputCsr->toPlainText().trimmed().isEmpty() )
+        return;
 
     // Assume RAW hex format
     QString inputContentB64 = this->ParseCertCsrInputStringToB64(ui->textEdit_certificates_ParseCsr_InputCsr->toPlainText());

@@ -174,7 +174,9 @@ namespace
         {
             if( !value.isString() )
                 return false;
-            plainTextEdit->setPlainText(value.toString());
+            // Set again, the same text would still be a change: the tool would work on it (an empty input is an error)
+            if( plainTextEdit->toPlainText() != value.toString() )
+                plainTextEdit->setPlainText(value.toString());
             return true;
         }
         if( QTextEdit *textEdit = qobject_cast<QTextEdit *>(widget) )
@@ -183,7 +185,7 @@ namespace
                 return false;
             if( textEdit->isReadOnly() )
                 textEdit->setHtml(value.toString());
-            else
+            else if( textEdit->toPlainText() != value.toString() )    // As above: the same text is no change
                 textEdit->setPlainText(value.toString());
             return true;
         }

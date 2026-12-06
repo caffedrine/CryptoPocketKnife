@@ -25,11 +25,11 @@ MainWindow::MainWindow(QWidget *parent): QMainWindow(parent), QAppMainWindowExte
     Base::ThemesManager::Init(this);
     this->StartBgUpdateChecker();
 
-    // Workspaces are off by default: each tab is a set of tools, there is little to restore
+    // Workspaces are on by default: the tabs come back with the tools and what the user entered in them
     Base::QBaseAppSettingsDefault defaultBaseSettings;
-    defaultBaseSettings.EnableWorkspaces = false;
-    defaultBaseSettings.IsWorkspaceSaveEnabled = false;
-    defaultBaseSettings.IsWorkspaceRestoreEnabled = false;
+    defaultBaseSettings.EnableWorkspaces = true;
+    defaultBaseSettings.IsWorkspaceSaveEnabled = true;
+    defaultBaseSettings.IsWorkspaceRestoreEnabled = true;
 
     // Load the default base application settings (logs settings, settings location, etc)
     Base::QBaseAppSettings::InitBaseSettings(defaultBaseSettings);

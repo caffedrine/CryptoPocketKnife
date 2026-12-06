@@ -23,6 +23,7 @@
 #include "UserSettings.h"
 #include "Utils/WidgetState.h"
 #include "ui/MainWidget.h"
+#include "ui/Certificates/UiCertificates.h"
 #include "ui/Ciphers/UiAesCipher.h"
 #include "ui/DSA/UiDsaSECP.h"
 #include "ui/Encoding/UiEncoding.h"
@@ -100,6 +101,7 @@ private slots:
     void testClearedEncodingStaysCleared();
     void testUnknownVersionIsRefused();
     void testValueOfTheWrongTypeIsLeftOut();
+    void testEmptyInputsRestoreQuietly();
 };
 
 void TestWorkspaceState::initTestCase()
@@ -124,9 +126,10 @@ void TestWorkspaceState::testWindowTabsComeBack()
     saved.Page(1)->findChild<QLineEdit *>("lineEdit_Utils_LinuxTimestamp")->setText("1796572800");
     saved.tabs->setCurrentIndex(1);
 
-    // The tab widget of the tools in MainWidget has no tab factory: it is not restored yet (testToolsInTabPagesComeBack)
+    // The tab widgets made in the designer, without a tab factory, are restored as well: no problem anywhere
     Window restored;
-    (void) restored.Restore(saved.Save());
+    const QStringList problems = restored.Restore(saved.Save());
+    QVERIFY2(problems.isEmpty(), qPrintable(problems.join("; ")));
 
     QCOMPARE(restored.tabs->count(), 2);
     QCOMPARE(restored.tabs->tabText(0), QString("First"));
@@ -196,7 +199,6 @@ void TestWorkspaceState::testToolsComeBack()
 
 void TestWorkspaceState::testToolsInTabPagesComeBack()
 {
-    QSKIP("The pages of tab widgets made in the designer are restored once QTabWidgetExtended restores them in place");
     Window saved;
     QVERIFY(saved.tabs->CreateNewTab("First") >= 0);
     QVERIFY(saved.tabs->CreateNewTab("Second") >= 0);
@@ -330,6 +332,33 @@ void TestWorkspaceState::testValueOfTheWrongTypeIsLeftOut()
     QCOMPARE(key->text(), AES_KEY);
     QCOMPARE(iv->text(), QString("kept"));
     QCOMPARE(mode->currentIndex(), modeBefore);
+}
+
+namespace
+{
+// Errors the tools log while a test runs
+QStringList g_criticals;
+void CollectCriticals(QtMsgType type, const QMessageLogContext &, const QString &message)
+{
+    if( type == QtCriticalMsg )
+        g_criticals.append(message);
+}
+}
+
+void TestWorkspaceState::testEmptyInputsRestoreQuietly()
+{
+    // Restoring empty inputs is no change: a tool that parses its input on every change has nothing to complain about
+    UiCertificates saved;
+    UiCertificates restored;
+    const SerializedObject state = saved.SaveObjectState();
+
+    g_criticals.clear();
+    const QtMessageHandler previous = qInstallMessageHandler(CollectCriticals);
+    const bool ok = restored.RestoreObjectState(state);
+    qInstallMessageHandler(previous);
+
+    QVERIFY(ok);
+    QVERIFY2(g_criticals.isEmpty(), qPrintable(g_criticals.join("; ")));
 }
 
 QTEST_MAIN(TestWorkspaceState)
