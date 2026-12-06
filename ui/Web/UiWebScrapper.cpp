@@ -10,6 +10,7 @@
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
 #include "utils/LambdaEventFilter.h"
+#include "Utils/WidgetState.h"
 
 UiWebScrapper::UiWebScrapper(QWidget *parent): QWidget(parent), ui(new Ui::UiWebScrapper)
 {
@@ -352,4 +353,14 @@ void UiWebScrapper::webScrapper_InitEngine()
         connect(this->WebScrapperEngine, SIGNAL(OnRequestFinished(QString , QString, HttpResponse)), this, SLOT(webScraper_OnRequestFinished(QString, QString, HttpResponse)));
         connect(this->WebScrapperEngine, SIGNAL(AvailableWorkersChanged(int, int)), this, SLOT(webScraper_OnAvailableWorkersChanged(int, int)));
     }
+}
+
+SerializedObject UiWebScrapper::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiWebScrapper::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

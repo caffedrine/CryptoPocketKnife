@@ -4,6 +4,7 @@
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
 #include "Random/RandomAnalyzer.h"
+#include "Utils/WidgetState.h"
 
 UiEntropyAnalyzer::UiEntropyAnalyzer(QWidget *parent): QMainWindow(parent), ui(new Ui::UiEntropyAnalyzer)
 {
@@ -48,4 +49,14 @@ void UiEntropyAnalyzer::OnRawDataFileDragged(QString filename)
     this->ui->plainTextEdit_Output->setPlainText( a.GetResultHumanReadable() );
 
     file.close();
+}
+
+SerializedObject UiEntropyAnalyzer::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiEntropyAnalyzer::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

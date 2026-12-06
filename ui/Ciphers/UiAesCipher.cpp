@@ -5,6 +5,7 @@
 #include <QWidgets/QWidgetsUtils.h>
 
 #include "qaesencryption.h"
+#include "Utils/WidgetState.h"
 
 
 UiAesCipher::UiAesCipher(QWidget *parent): QWidget(parent), ui(new Ui::UiAesCipher)
@@ -92,3 +93,12 @@ void UiAesCipher::on_lineEdit_IV_textChanged()
     this->ui->label_IV->setText( "AES IV (" + QString::number(Base::Utils::ByteArrays::RawHexStrToQByteArr(this->ui->lineEdit_IV->text()).length()) + " bytes)" );
 }
 
+SerializedObject UiAesCipher::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiAesCipher::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
+}

@@ -3,6 +3,7 @@
 
 #include <QWidget>
 #include <QStatusBar>
+#include <QUtils/QSerializableObject.h>
 
 #include "ui/Mac/UiMac.h"
 #include "ui/AE/AuthenticatedEncryption.h"
@@ -11,13 +12,18 @@ QT_BEGIN_NAMESPACE
 namespace Ui { class MainWidget; }
 QT_END_NAMESPACE
 
-class MainWidget : public QWidget
+// The tools of one tab of the window. In the workspace, each tool keeps its own state: this one keeps the tools that are
+// only widgets of its own (date and time conversion)
+class MainWidget : public QWidget, public QSerializableObject
 {
     Q_OBJECT
 
 public:
     explicit MainWidget(QStatusBar *statusBar, QWidget *parent = nullptr);
     ~MainWidget() override;
+
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
 
 private slots:
     // Utils

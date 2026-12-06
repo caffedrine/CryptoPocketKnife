@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UIAESCIPHER_H
 
 #include <QWidget>
+#include <QUtils/QSerializableObject.h>
 #include <QMap>
 
 #include "qaesencryption.h"
@@ -12,13 +13,17 @@ class UiAesCipher;
 }
 QT_END_NAMESPACE
 
-class UiAesCipher : public QWidget
+class UiAesCipher: public QWidget, public QSerializableObject
 {
 Q_OBJECT
 
 public:
     explicit UiAesCipher(QWidget *parent = nullptr);
     ~UiAesCipher() override;
+
+    // The tool in the workspace: what the user entered, see WidgetState
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
 
 private slots:
     void on_pushButton_Encrypt_clicked();

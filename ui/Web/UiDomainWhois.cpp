@@ -6,6 +6,7 @@
 #include <QUtils/QUtils.h>
 #include <QUtils/QWebUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
+#include "Utils/WidgetState.h"
 
 UiDomainWhois::UiDomainWhois(QWidget *parent, QString domain): QWidget(parent), ui(new Ui::UiDomainWhois)
 {
@@ -34,4 +35,14 @@ void UiDomainWhois::on_pushButton_Lookup_clicked()
     }
 
     Base::Utils::Widgets::push_button::PushButtonEndLoading(this->ui->pushButton_Lookup);
+}
+
+SerializedObject UiDomainWhois::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiDomainWhois::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UIENCODING_H
 
 #include <QWidget>
+#include <QUtils/QSerializableObject.h>
 
 QT_BEGIN_NAMESPACE
 namespace Ui
@@ -10,7 +11,7 @@ namespace Ui
 }
 QT_END_NAMESPACE
 
-class UiEncoding: public QWidget
+class UiEncoding: public QWidget, public QSerializableObject
 {
     const bool ENC_DEBUGGING = true;
 
@@ -18,12 +19,20 @@ Q_OBJECT
 public:
     explicit UiEncoding(QWidget *parent = nullptr);
     ~UiEncoding() override;
+
+    // The tool in the workspace: what the user entered, see WidgetState
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
+
     void setCurrentIndex(int idx) {};
 
 private:
     Ui::UiEncoding *ui;
     bool BypassOnChangeEventFlag = false;
     QByteArray CurrentBytes;
+
+    // The boxes that show CurrentBytes: made from it, not kept in the workspace
+    QStringList GeneralBoxesNames() const;
 
 private slots:
     // Encoding/decoding

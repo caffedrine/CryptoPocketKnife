@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UIDSAED25519_H
 
 #include <QWidget>
+#include <QUtils/QSerializableObject.h>
 
 
 QT_BEGIN_NAMESPACE
@@ -11,13 +12,17 @@ namespace Ui
 }
 QT_END_NAMESPACE
 
-class UiDsaEd25519 : public QWidget {
+class UiDsaEd25519: public QWidget, public QSerializableObject {
 Q_OBJECT
 
 public:
     explicit UiDsaEd25519(QWidget *parent = nullptr);
 
     ~UiDsaEd25519() override;
+
+    // The tool in the workspace: what the user entered, see WidgetState
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
 
 private:
     Ui::UiDsaEd25519 *ui;

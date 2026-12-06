@@ -3,6 +3,7 @@
 
 #include "UiJsonTree.h"
 #include "ui_UiJsonTree.h"
+#include "Utils/WidgetState.h"
 
 UiJsonTree::UiJsonTree(QWidget *parent, QString RawJson): QWidget(parent), ui(new Ui::UiJsonTree)
 {
@@ -35,4 +36,14 @@ void UiJsonTree::on_plainTextEdit_textChanged()
         //qDebug().nospace().noquote() << "Cannot load JSON";
     }
     this->ui->plainTextEdit->setStyleSheet(styleSheetString);
+}
+
+SerializedObject UiJsonTree::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiJsonTree::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

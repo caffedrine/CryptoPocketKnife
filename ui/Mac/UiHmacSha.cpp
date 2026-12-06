@@ -5,6 +5,7 @@
 #include <QWidgets/QWidgetsUtils.h>
 #include <QSecurity/Crypto/Mac.h>
 #include "src/Utils/CryptoBytes.h"
+#include "Utils/WidgetState.h"
 
 UiHmacSha::UiHmacSha(QWidget *parent): QMainWindow(parent), ui(new Ui::UiHmacSha)
 {
@@ -90,4 +91,14 @@ void UiHmacSha::on_pushButton_VerifyMac_clicked()
 
     ShowCheckResult( Base::Crypto::Mac::Check(this->GetMacSpec(), CryptoBytes::View(this->key),
                                               CryptoBytes::View(this->inputBytes), CryptoBytes::View(this->mac)) );
+}
+
+SerializedObject UiHmacSha::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiHmacSha::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

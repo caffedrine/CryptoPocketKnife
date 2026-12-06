@@ -5,6 +5,7 @@
 #include <QWidgets/QWidgetsUtils.h>
 #include <QUtils/QNetworkUtils.h>
 #include <QUtils/QRegexUtils.h>
+#include "Utils/WidgetState.h"
 
 UiIpUtils::UiIpUtils(QWidget *parent): QWidget(parent), ui(new Ui::UiIpUtils)
 {
@@ -133,3 +134,12 @@ void UiIpUtils::on_pushButton_OrderList_clicked()
 
 }
 
+SerializedObject UiIpUtils::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiIpUtils::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
+}

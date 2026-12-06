@@ -1,5 +1,6 @@
 #include "UiHtmlRenderer.h"
 #include "ui_UiHtmlRenderer.h"
+#include "Utils/WidgetState.h"
 
 
 UiHtmlRenderer::UiHtmlRenderer(QWidget *parent, QString html_content): QWidget(parent), ui(new Ui::UiHtmlRenderer)
@@ -48,4 +49,14 @@ void UiHtmlRenderer::on_plainTextEdit_textChanged()
 
     this->ui->textEdit_HtmlOutput->setHtml( this->ui->plainTextEdit->toPlainText() );
     this->ui->treeView->setStyleSheet(styleSheetString);
+}
+
+SerializedObject UiHtmlRenderer::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiHtmlRenderer::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

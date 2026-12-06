@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UISHODAN_H
 
 #include <QWidget>
+#include <QUtils/QSerializableObject.h>
 #include "UserSettings.h"
 
 QT_BEGIN_NAMESPACE
@@ -11,13 +12,17 @@ namespace Ui
 }
 QT_END_NAMESPACE
 
-class UiShodan : public QWidget
+class UiShodan: public QWidget, public QSerializableObject
 {
 Q_OBJECT
 
 public:
     explicit UiShodan(QWidget *parent = nullptr);
     ~UiShodan() override;
+
+    // The tool in the workspace: what the user entered, see WidgetState
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
 
 protected slots:
     void pushButton_shodanSettings_SaveKey_clicked();

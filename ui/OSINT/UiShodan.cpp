@@ -7,6 +7,7 @@
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
 #include "Shodan/Shodan.h"
+#include "Utils/WidgetState.h"
 
 UiShodan::UiShodan(QWidget *parent): QWidget(parent), ui(new Ui::UiShodan)
 {
@@ -132,4 +133,15 @@ void UiShodan::on_pushButton_ManualQuery_CopyOutputData_clicked()
     text = text.right( text.length() - text.indexOf('\n') - 1 );
 
     QApplication::clipboard()->setText(text);
+}
+
+SerializedObject UiShodan::SaveObjectState()
+{
+    // The API key is a secret, kept in the user settings: not in the workspace
+    return WidgetState::SaveObject(this, {this->ui->lineEdit_shodanSettings_ApiKey->objectName()});
+}
+
+bool UiShodan::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

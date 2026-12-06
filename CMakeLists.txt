@@ -97,16 +97,15 @@ include_directories(${UI_HEADERS})
 
 # All source code files (including generated resources)
 file(GLOB_RECURSE ALL_SOURCES "src/*.c" "src/*.cpp" "ui/*.cpp" "ui/*.ui" "res/main.qrc" ${THIRD_PARTY_SRC} )
+# main() apart: the code of the application is built once, for the executable and for its tests
+set(APP_MAIN_SOURCE ${PROJECT_SOURCE_DIR}/src/main.cpp)
+list(REMOVE_ITEM ALL_SOURCES ${APP_MAIN_SOURCE})
+set(APP_CODE_TARGET ${PROJECT_NAME}Code)
+add_library(${APP_CODE_TARGET} OBJECT ${ALL_SOURCES})
+# Its headers include each other from the project root ("ui/..."): so does the code linking it
+target_include_directories(${APP_CODE_TARGET} PUBLIC ${PROJECT_SOURCE_DIR})
 
-# Include the executable setup module
-include(${BASE_LIBS_DIR}/cmake/executable_config.cmake)
-# Setup platform-specific executable configuration
-setup_executable_config(GLOBAL_EXE_FLAGS GLOBAL_EXE_RESOURCES)
-
-# Add executable with the needed lags
-add_executable(${PROJECT_NAME} ${GLOBAL_EXE_FLAGS} ${ALL_SOURCES} ${GLOBAL_EXE_RESOURCES})
-
-target_link_libraries(${PROJECT_NAME} PUBLIC
+target_link_libraries(${APP_CODE_TARGET} PUBLIC
         Qt${QT_VERSION_MAJOR}::Core
         Qt${QT_VERSION_MAJOR}::Gui
         Qt${QT_VERSION_MAJOR}::Network
@@ -117,8 +116,17 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
 
 # Link base dependencies
 foreach(subdirectory ${BASE_LIB_DEPENDENCIES})
-    target_link_libraries(${PROJECT_NAME} PUBLIC Base::${subdirectory})
+    target_link_libraries(${APP_CODE_TARGET} PUBLIC Base::${subdirectory})
 endforeach()
+
+# Include the executable setup module
+include(${BASE_LIBS_DIR}/cmake/executable_config.cmake)
+# Setup platform-specific executable configuration
+setup_executable_config(GLOBAL_EXE_FLAGS GLOBAL_EXE_RESOURCES)
+
+# Add executable with the needed lags
+add_executable(${PROJECT_NAME} ${GLOBAL_EXE_FLAGS} ${APP_MAIN_SOURCE} ${GLOBAL_EXE_RESOURCES})
+target_link_libraries(${PROJECT_NAME} PUBLIC ${APP_CODE_TARGET})
 
 # Licenses of the third-party code shipped with the application (qbase_collect_licenses)
 qbase_declare_license(${PROJECT_NAME} NAME "Qt-AES" FILE thirdparty/Qt-AES/LICENSE)
@@ -161,10 +169,10 @@ if(UNIX AND NOT APPLE)
 endif()
 
 # Tests
-#include(CTest)
-#if(BUILD_TESTING)
-#    add_subdirectory(tests)
-#endif()
+if(BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
 
 # Include relevant deployment modules
 include(${BASE_LIBS_DIR}/DeploySupport/deploy_app.cmake)

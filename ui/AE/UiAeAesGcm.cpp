@@ -6,6 +6,7 @@
 
 #include <QSecurity/Crypto/Aead.h>
 #include "src/Utils/CryptoBytes.h"
+#include "Utils/WidgetState.h"
 
 namespace
 {
@@ -132,4 +133,14 @@ void UiAeAesGcm::on_pushButton_Decrypt_clicked()
     {
         Base::Utils::Widgets::AlertPopup("Calculation failed", "Decryption failed: " + CryptoBytes::ErrorText(result.Error()));
     }
+}
+
+SerializedObject UiAeAesGcm::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiAeAesGcm::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

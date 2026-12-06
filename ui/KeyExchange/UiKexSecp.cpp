@@ -1,5 +1,6 @@
 #include "UiKexSecp.h"
 #include "ui_UiKexSecp.h"
+#include "Utils/WidgetState.h"
 
 
 UiKexSecp::UiKexSecp(QWidget *parent) :
@@ -122,4 +123,14 @@ void UiKexSecp::on_pushButton_CalculateSharedSecret_clicked()
 //    // Send calculated keys to UI
 //    ui->textEdit_ownSharedSecret->setText( Base::Utils::ByteArrays::Uint8ArrToHexQStr(own_shared_secret, sizeof(own_shared_secret)));
 //    ui->textEdit_otherSharedSecret->setText( Base::Utils::ByteArrays::Uint8ArrToHexQStr(other_shared_secret, sizeof(other_shared_secret)));
+}
+
+SerializedObject UiKexSecp::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiKexSecp::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

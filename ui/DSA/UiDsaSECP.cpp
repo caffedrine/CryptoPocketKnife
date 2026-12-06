@@ -6,6 +6,7 @@
 #include <QSecurity/Crypto/Keys.h>
 #include <QSecurity/Crypto/Signature.h>
 #include "src/Utils/CryptoBytes.h"
+#include "Utils/WidgetState.h"
 
 namespace
 {
@@ -301,4 +302,14 @@ void UiDsaSECP::on_pushButton_VerifySignature_clicked()
     {
         Base::Utils::Widgets::ErrorPopup("Verification failed", CryptoBytes::ErrorText(status));
     }
+}
+
+SerializedObject UiDsaSECP::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiDsaSECP::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

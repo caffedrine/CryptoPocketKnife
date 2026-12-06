@@ -6,6 +6,7 @@
 
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
+#include "Utils/WidgetState.h"
 
 UiKexX25519::UiKexX25519(QWidget *parent) :
         QWidget(parent), ui(new Ui::UiKexX25519)
@@ -126,4 +127,14 @@ void UiKexX25519::on_pushButton_CalculateSharedSecret_clicked()
     // Send calculated keys to UI
     ui->textEdit_ownCalcKey->setText( Base::Utils::ByteArrays::Uint8ArrToHexQStr(own_shared_secret, sizeof(own_shared_secret)));
     ui->textEdit_otherCalcKey->setText( Base::Utils::ByteArrays::Uint8ArrToHexQStr(other_shared_secret, sizeof(other_shared_secret)));
+}
+
+SerializedObject UiKexX25519::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiKexX25519::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

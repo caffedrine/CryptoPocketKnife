@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UIAEAESCCM_H
 
 #include <QMainWindow>
+#include <QUtils/QSerializableObject.h>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -9,13 +10,17 @@ class UiAeAesCcm;
 }
 QT_END_NAMESPACE
 
-class UiAeAesCcm : public QMainWindow
+class UiAeAesCcm: public QMainWindow, public QSerializableObject
 {
 Q_OBJECT
 
 public:
     explicit UiAeAesCcm(QWidget *parent = nullptr);
     ~UiAeAesCcm() override;
+
+    // The tool in the workspace: what the user entered, see WidgetState
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
 
 public slots:
     void on_textEdit_InputDataEncDec_textChanged();

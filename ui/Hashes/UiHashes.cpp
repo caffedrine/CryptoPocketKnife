@@ -5,6 +5,7 @@
 #include <QWidgets/QWidgetsUtils.h>
 #include <QSecurity/Crypto/Hash.h>
 #include "src/Utils/CryptoBytes.h"
+#include "Utils/WidgetState.h"
 
 namespace
 {
@@ -149,4 +150,14 @@ void UiHashes::on_textBrowser_KECCAK_InputBytes_textChanged()
     this->ui->lineEdit_KECCAK_256_OUTPUT->setText( Base::Utils::ByteArrays::QByteArrayToHexQStr(HashOf(Base::Crypto::HashAlgorithm::Keccak256, bytes)));
     this->ui->lineEdit_KECCAK_384_Output->setText( Base::Utils::ByteArrays::QByteArrayToHexQStr(HashOf(Base::Crypto::HashAlgorithm::Keccak384, bytes)));
     this->ui->lineEdit_KECCAK_512_OUTPUT->setText( Base::Utils::ByteArrays::QByteArrayToHexQStr(HashOf(Base::Crypto::HashAlgorithm::Keccak512, bytes)));
+}
+
+SerializedObject UiHashes::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiHashes::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

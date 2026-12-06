@@ -1,5 +1,6 @@
 #include "UiXmlTree.h"
 #include "ui_UiXmlTree.h"
+#include "Utils/WidgetState.h"
 
 UiXmlTree::UiXmlTree(QWidget *parent, QString dom_data): QWidget(parent), ui(new Ui::UiXmlTree)
 {
@@ -45,4 +46,14 @@ void UiXmlTree::on_plainTextEdit_textChanged()
         this->ui->treeView->setModel(this->model);
     }
     this->ui->plainTextEdit->setStyleSheet(styleSheetString);
+}
+
+SerializedObject UiXmlTree::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiXmlTree::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

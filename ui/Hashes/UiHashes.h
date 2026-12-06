@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UIHASHES_H
 
 #include <QWidget>
+#include <QUtils/QSerializableObject.h>
 
 QT_BEGIN_NAMESPACE
 namespace Ui
@@ -10,13 +11,17 @@ namespace Ui
 }
 QT_END_NAMESPACE
 
-class UiHashes : public QWidget
+class UiHashes: public QWidget, public QSerializableObject
 {
 Q_OBJECT
 
 public:
     explicit UiHashes(QWidget *parent = nullptr);
     ~UiHashes() override;
+
+    // The tool in the workspace: what the user entered, see WidgetState
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
     void setCurrentIndex(int idx) {};
 
 private:

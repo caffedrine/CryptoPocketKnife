@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UIHMACSHA_H
 
 #include <QMainWindow>
+#include <QUtils/QSerializableObject.h>
 #include <QSecurity/Crypto/Mac.h>
 
 QT_BEGIN_NAMESPACE
@@ -10,13 +11,17 @@ class UiHmacSha;
 }
 QT_END_NAMESPACE
 
-class UiHmacSha : public QMainWindow
+class UiHmacSha: public QMainWindow, public QSerializableObject
 {
 Q_OBJECT
 
 public:
     explicit UiHmacSha(QWidget *parent = nullptr);
     ~UiHmacSha() override;
+
+    // The tool in the workspace: what the user entered, see WidgetState
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
 
 public slots:
     void on_textEdit_InputData_textChanged();

@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UICERTIFICATES_H
 
 #include <QWidget>
+#include <QUtils/QSerializableObject.h>
 #include <QSsl>
 #include <QSslKey>
 #include <QSslCertificate>
@@ -21,13 +22,17 @@ namespace Ui
 }
 QT_END_NAMESPACE
 
-class UiCertificates : public QWidget
+class UiCertificates: public QWidget, public QSerializableObject
 {
 Q_OBJECT
 
 public:
     explicit UiCertificates(QWidget *parent = nullptr);
     ~UiCertificates() override;
+
+    // The tool in the workspace: what the user entered, see WidgetState
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
     void setCurrentIndex(int index) {};
 
 private slots:

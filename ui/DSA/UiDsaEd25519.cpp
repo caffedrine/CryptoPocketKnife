@@ -5,6 +5,7 @@
 #include <eddsa.h>
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
+#include "Utils/WidgetState.h"
 
 UiDsaEd25519::UiDsaEd25519(QWidget *parent) :
         QWidget(parent), ui(new Ui::UiDsaEd25519)
@@ -196,4 +197,14 @@ void UiDsaEd25519::on_textEdit_Signature_textChanged(const QString &arg1)
         QString displayText = QString("Signature (0 bytes)");
         ui->label_Signature->setText(displayText);
     }
+}
+
+SerializedObject UiDsaEd25519::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiDsaEd25519::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

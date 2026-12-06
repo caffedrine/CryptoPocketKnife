@@ -5,6 +5,7 @@
 #include <QWidgets/QWidgetsUtils.h>
 #include <QSecurity/Crypto/Mac.h>
 #include "src/Utils/CryptoBytes.h"
+#include "Utils/WidgetState.h"
 
 namespace
 {
@@ -97,4 +98,14 @@ bool UiAesCmac::CheckPreconditions()
     }
 
     return true;
+}
+
+SerializedObject UiAesCmac::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiAesCmac::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

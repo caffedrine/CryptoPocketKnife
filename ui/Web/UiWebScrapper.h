@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UIWEBSCRAPPER_H
 
 #include <QWidget>
+#include <QUtils/QSerializableObject.h>
 #include <QAction>
 #include <QMenu>
 #include <QMessageBox>
@@ -17,13 +18,17 @@ class UiWebScrapper;
 }
 QT_END_NAMESPACE
 
-class UiWebScrapper : public QWidget
+class UiWebScrapper: public QWidget, public QSerializableObject
 {
 Q_OBJECT
 
 public:
     explicit UiWebScrapper(QWidget *parent = nullptr);
     ~UiWebScrapper() override;
+
+    // The tool in the workspace: what the user entered, see WidgetState
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
 
 private slots:
     QString WebScraper_getFullUrlFromTable(int row);

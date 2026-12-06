@@ -8,6 +8,13 @@
 #include "UiEncoding.h"
 #include "ui_UiEncoding.h"
 #include <BigNum/BigNum.h>
+#include "Utils/WidgetState.h"
+
+namespace
+{
+    // The bytes the general boxes show, in the state of the tool
+    constexpr QLatin1StringView STATE_KEY_BYTES("bytes");
+}
 
 
 UiEncoding::UiEncoding(QWidget *parent): QWidget(parent), ui(new Ui::UiEncoding)
@@ -290,6 +297,9 @@ void UiEncoding::on_textEdit_EncodeDecode_General_Number_textChanged()
 
 void UiEncoding::on_pushButton_EncodeDecode_General_ClearAll_clicked()
 {
+    // No bytes any more: none to save, none kept in the workspace
+    this->CurrentBytes.clear();
+
     // Set this flag to prevent boxes updating each other
     this->BypassOnChangeEventFlag = true;
 
@@ -389,4 +399,58 @@ void UiEncoding::on_pushButton_SaveAs_clicked()
     file.write(this->CurrentBytes);
     // Calling commit() is mandatory, otherwise nothing will be written.
     file.commit();
+}
+
+QStringList UiEncoding::GeneralBoxesNames() const
+{
+    return {this->ui->textEdit_EncodeDecode_General_Ascii->objectName(), this->ui->textEdit_EncodeDecode_General_HEX->objectName(),
+            this->ui->textEdit_EncodeDecode_General_BIN->objectName(), this->ui->textEdit_EncodeDecode_General_DEC->objectName(),
+            this->ui->textEdit_EncodeDecode_General_Base64->objectName(), this->ui->textEdit_EncodeDecode_General_AlphanumericStrings->objectName(),
+            this->ui->textEdit_EncodeDecode_General_Number->objectName(), this->ui->textEdit_EncodeDecode_General_RawData->objectName(),
+            this->ui->encoding_lineEdit_MD5->objectName(), this->ui->encoding_lineEdit_SHA512->objectName(),
+            this->ui->encoding_lineEdit_SHA3_512->objectName(), this->ui->encoding_lineEdit_KECCAK512->objectName()};
+}
+
+SerializedObject UiEncoding::SaveObjectState()
+{
+    // The general boxes all show the same bytes, some of them not whole (the alphanumeric strings): the bytes are kept, the
+    // boxes are made from them again. The other boxes are kept as they are
+    QJsonObject state = WidgetState::Save(this, this->GeneralBoxesNames());
+    state[STATE_KEY_BYTES] = QString::fromLatin1(this->CurrentBytes.toBase64());
+
+    SerializedObject object;
+    object.objName = this->objectName();
+    object.serializedObj = state;
+    return object;
+}
+
+bool UiEncoding::RestoreObjectState(const SerializedObject &previousState)
+{
+    // Nothing saved: the tool as it was made is the state
+    if( previousState.serializedObj.isNull() )
+        return true;
+    if( !previousState.serializedObj.canConvert<QJsonObject>() )
+    {
+        qWarning().noquote().nospace() << "State of " << this->objectName() << " is not an object";
+        return false;
+    }
+    const QJsonObject state = previousState.serializedObj.toJsonObject();
+
+    // Each box of a pair (URL, HTML) would update the other: both are restored as they were saved
+    this->BypassOnChangeEventFlag = true;
+    const bool restored = WidgetState::Restore(this, state);
+    this->BypassOnChangeEventFlag = false;
+    if( !restored )
+        return false;
+
+    const QByteArray::FromBase64Result bytes = QByteArray::fromBase64Encoding(state.value(STATE_KEY_BYTES).toString().toLatin1(),
+                                                                              QByteArray::AbortOnBase64DecodingErrors);
+    if( !state.value(STATE_KEY_BYTES).isString() || !bytes )
+    {
+        qWarning().noquote().nospace() << "Bytes of " << this->objectName() << " not restored: not base64";
+        return false;
+    }
+    if( !bytes.decoded.isEmpty() )
+        this->EncodeDecode_General_UpdateAllFieldsFromQByteArray(bytes.decoded, QString());
+    return true;
 }

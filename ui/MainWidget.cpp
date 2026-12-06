@@ -5,6 +5,7 @@
 #include "ui/KDF/UiKdf.h"
 #include "ui/Utils/UiMathExpEval.h"
 #include <QGeoIP/CountryFlags.h>
+#include "Utils/WidgetState.h"
 
 MainWidget::MainWidget(QStatusBar *statusBar, QWidget *parent): QWidget(parent), ui(new Ui::MainWidget), statusBar(statusBar)
 {
@@ -35,6 +36,16 @@ MainWidget::MainWidget(QStatusBar *statusBar, QWidget *parent): QWidget(parent),
 MainWidget::~MainWidget()
 {
     delete ui;
+}
+
+SerializedObject MainWidget::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool MainWidget::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }
 
 void MainWidget::Status_EndWithError(QString err_msg)

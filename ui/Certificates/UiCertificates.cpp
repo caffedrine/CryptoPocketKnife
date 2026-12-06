@@ -9,6 +9,7 @@
 
 #include <QUtils/QUtils.h>
 #include <QWidgets/QWidgetsUtils.h>
+#include "Utils/WidgetState.h"
 
 UiCertificates::UiCertificates(QWidget *parent): QWidget(parent), ui(new Ui::UiCertificates)
 {
@@ -379,4 +380,14 @@ void UiCertificates::OnCertFileDragged(QString fileName)
 void UiCertificates::OnCsrFileDragged(QString fileName)
 {
     this->ui->textEdit_certificates_ParseCsr_InputCsr->setText(Base::Utils::ParseCertOrCsrFromFileToHexStr(fileName));
+}
+
+SerializedObject UiCertificates::SaveObjectState()
+{
+    return WidgetState::SaveObject(this);
+}
+
+bool UiCertificates::RestoreObjectState(const SerializedObject &previousState)
+{
+    return WidgetState::RestoreObject(this, previousState);
 }

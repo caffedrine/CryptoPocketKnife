@@ -2,6 +2,7 @@
 #define CRYPTOPOCKETKNIFE_UIDSASECP_H
 
 #include <QWidget>
+#include <QUtils/QSerializableObject.h>
 #include <optional>
 #include <QSecurity/Crypto/Common/Algorithms.h>
 #include <QSecurity/Crypto/Signature.h>
@@ -22,13 +23,17 @@ struct UiDsaSecp_CurrAlgo
     Base::Crypto::EllipticCurve curve = Base::Crypto::EllipticCurve::None;
 };
 
-class UiDsaSECP : public QWidget
+class UiDsaSECP: public QWidget, public QSerializableObject
 {
 Q_OBJECT
 
 public:
     explicit UiDsaSECP(QWidget *parent = nullptr);
     ~UiDsaSECP() override;
+
+    // The tool in the workspace: what the user entered, see WidgetState
+    SerializedObject SaveObjectState() override;
+    bool RestoreObjectState(const SerializedObject &previousState) override;
 
 private slots:
     void on_textEdit_privateKey_textChanged(const QString &arg1);
